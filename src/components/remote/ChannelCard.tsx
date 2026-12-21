@@ -13,6 +13,7 @@ import {
   hostChannels,
   isPack,
   startChannel,
+  startPairing,
   stopChannel,
   syncKeepAwake,
   type Host,
@@ -37,6 +38,7 @@ export function ChannelCard({ host, kind, setup = false }: { host: Host; kind: C
   const channel = hostChannels(host).find((c) => c.kind === kind);
   const key = channel ? channelKey(host.id, channel.id) : "";
   const running = useChannelRuntime((s) => (key ? !!s.running[key] : false));
+  const pairing = useChannelRuntime((s) => key && s.pairing[key]);
   const error = useChannelRuntime((s) => (key ? s.lastError[key] : ""));
   const bot = useChannelRuntime((s) => (key ? s.botName[key] : ""));
   const { confirm } = useDialog();
@@ -88,9 +90,8 @@ export function ChannelCard({ host, kind, setup = false }: { host: Host; kind: C
       const ok = await confirm({
         title: `Let ${host.name} control this Mac from your phone?`,
         body:
-          `Paired phones can ask ${pack ? "this pack's agents" : "this agent"} to run commands, edit files, see the ` +
-          "screen, click and type. Every action is sent to your phone for approval first — nothing runs until you " +
-          "tap Approve (or Allow 15 min). Only phones you pair can talk to it.",
+          `Paired people can request commands, file changes, clicks and typing. Approve each action or allow 15 minutes of access. ` +
+          "The /screenshot and /live commands share your screen in the chat immediately. Anyone in that chat can see it.",
         confirmLabel: "Turn on",
         danger: false,
       });
@@ -174,19 +175,23 @@ export function ChannelCard({ host, kind, setup = false }: { host: Host; kind: C
           label="Remote control"
           description={
             pack
-              ? `Paired phones can have this pack's agents act on this Mac — each action needs your approval on the phone. ${
-                  withComputer.length
-                    ? `Able to: ${withComputer.map((a) => a.name).join(", ")} (they have the Computer skill).`
-                    : "None of its agents has the Computer skill yet — turn it on for the ones that should."
-                }`
-              : "Paired phones can have this agent act on this Mac — each action needs your approval on the phone."
+              ? withComputer.length
+                ? `Assistants with computer access: ${withComputer.map((a) => a.name).join(", ")}.`
+                : "Enable the Computer skill for the assistants you want to control this Mac."
+              : "Let paired people request actions on this Mac and see your screen."
           }
         />
+      )}
+      {channel?.remoteControl && !restricted && (
+        <p className="text-xs leading-relaxed text-ink-2">
+          Send <code>/screenshot</code> for one image or <code>/live</code> for three images five seconds apart.{" "}
+          <code>/stop</code> cancels updates. Everyone in the chat can see the images.
+        </p>
       )}
       {owners.length > 0 && running && (
         <div className="space-y-1">
           <Button variant="outline" disabled={testing} onClick={() => void testApproval()}>
-            Test approval delivery
+            {testing ? "Waiting for approval…" : "Send test to " + owners[0].name}
           </Button>
           {testResult && (
             <p role="status" className="text-xs text-ink-3">
@@ -202,15 +207,15 @@ export function ChannelCard({ host, kind, setup = false }: { host: Host; kind: C
     <div className="card overflow-hidden">
       {/* The row: everything at a glance; tap to open */}
       {!setup && (
-        <div className="flex items-center gap-3 px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3">
           <button
             onClick={() => setOpen(!open)}
             aria-expanded={open}
-            className="flex min-w-0 flex-1 items-center gap-3 text-left"
+            className="flex min-w-0 flex-1 basis-48 items-center gap-3 text-left"
           >
             {pack ? <BotStack agents={host.agents} size={24} /> : <BotFace name={host.name} size={26} />}
             <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-2 text-[13px] font-medium">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-medium">
                 <span className="truncate">{host.name}</span>
                 <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-ink-3">
                   <Icon name={PROVIDER[kind].icon} size={12} />
@@ -229,6 +234,19 @@ export function ChannelCard({ host, kind, setup = false }: { host: Host; kind: C
             </span>
             {connected && <StatusDot status={running ? "live" : "draft"} pulse={running} />}
           </button>
+          {running && !editing && !open && !owners.length && (
+            <Button
+              icon="phone"
+              variant="primary"
+              disabled={busy}
+              onClick={() => {
+                setOpen(true);
+                if (channel && !pairing) startPairing(host, channel);
+              }}
+            >
+              {pairing ? "Show code" : "Pair a phone"}
+            </Button>
+          )}
           {connected && !editing && (
             <Button
               variant={running ? "outline" : "primary"}
@@ -237,12 +255,13 @@ export function ChannelCard({ host, kind, setup = false }: { host: Host; kind: C
               disabled={!desktop || busy}
               onClick={toggleRun}
             >
-              {running ? "Stop" : "Start"}
+              {busy ? "Working…" : running ? "Stop" : "Start"}
             </Button>
           )}
           <button
             onClick={() => setOpen(!open)}
-            aria-label={open ? "Hide details" : "Show details"}
+            aria-label={`${open ? "Hide" : "Show"} details for ${host.name} on ${PROVIDER[kind].name}`}
+            aria-expanded={open}
             className="btn-ghost h-7 w-7 shrink-0 px-0 text-ink-3"
           >
             <Icon name="chevron" size={14} className={clsx("transition-transform", open && "rotate-90")} />
@@ -250,12 +269,31 @@ export function ChannelCard({ host, kind, setup = false }: { host: Host; kind: C
         </div>
       )}
 
+      {!setup && connected && !editing && kind === "discord" && (
+        <div className="px-4 pb-3">
+          <Toggle
+            checked={channel?.config?.trigger !== "mention"}
+            label="Reply without a mention"
+            description="When off, paired people must @mention the bot to get a reply."
+            onChange={(on) => void save({ config: { trigger: on ? "all" : "mention" } }, false)}
+          />
+        </div>
+      )}
+
       {(open || setup) && (
         <div className={clsx("space-y-4 px-4 py-4", !setup && "border-t border-border")}>
           {setup && (
             <div>
-              <h3 className="text-sm font-semibold">
-                {connected ? "Pair your phone" : `Connect ${PROVIDER[kind].name}`}
+              <h3 role="status" className="text-sm font-semibold">
+                {!connected || editing
+                  ? `Connect ${PROVIDER[kind].name}`
+                  : busy
+                    ? "Starting connection…"
+                    : !running
+                      ? "Start your bot"
+                      : owners.length
+                        ? "Phone paired"
+                        : "Pair your phone"}
               </h3>
               <p className="mt-1 text-xs text-ink-3">
                 {host.name} · {PROVIDER[kind].name}
@@ -268,9 +306,14 @@ export function ChannelCard({ host, kind, setup = false }: { host: Host; kind: C
             </p>
           )}
           {error && (
-            <p className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">{error}</p>
+            <p
+              role="alert"
+              className="break-words rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger"
+            >
+              {error}
+            </p>
           )}
-          {(!setup || !connected) && <SetupGuide kind={kind} />}
+          {(editing || !connected) && <SetupGuide kind={kind} />}
 
           {editing || !connected ? (
             <CredentialsForm
@@ -282,25 +325,22 @@ export function ChannelCard({ host, kind, setup = false }: { host: Host; kind: C
           ) : setup ? (
             <>
               {!running && (
-                <Button variant="primary" icon="play" disabled={!desktop || busy} onClick={toggleRun}>
-                  {busy ? "Starting…" : "Start connection"}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="primary" icon="play" disabled={!desktop || busy} onClick={toggleRun}>
+                    {busy ? "Starting…" : "Start connection"}
+                  </Button>
+                  <Button disabled={busy} icon="edit" onClick={() => setEditing(true)}>
+                    Edit connection
+                  </Button>
+                </div>
               )}
               <Owners host={host} channel={channel!} running={running} bot={bot} />
-              {approvalControls}
+              {running && owners.length > 0 && approvalControls}
             </>
           ) : (
             <>
               <Owners host={host} channel={channel!} running={running} bot={bot} />
               {approvalControls}
-              {kind === "discord" && (
-                <Toggle
-                  checked={channel?.config?.trigger !== "mention"}
-                  label="Reply without a mention"
-                  description="Reply to every message from paired people in this Discord channel."
-                  onChange={(on) => void save({ config: { trigger: on ? "all" : "mention" } }, false)}
-                />
-              )}
               <Toggle
                 checked={
                   !!owners[0] && channel?.config?.desktopApprovalRecipient === `${owners[0].id}:${owners[0].chatId}`
@@ -341,10 +381,13 @@ export function ChannelCard({ host, kind, setup = false }: { host: Host; kind: C
                   />
                 )}
                 <div className="flex items-center justify-between border-t border-border pt-3">
-                  <button className="text-xs text-ink-3 hover:text-ink-2" onClick={() => setEditing(true)}>
+                  <button
+                    className="text-[13px] font-medium text-ink-2 hover:text-ink"
+                    onClick={() => setEditing(true)}
+                  >
                     Change token{kind === "discord" ? " or channel" : ""}
                   </button>
-                  <button className="text-xs text-danger/80 hover:text-danger" onClick={disconnect}>
+                  <button className="text-[13px] font-medium text-danger hover:underline" onClick={disconnect}>
                     Disconnect
                   </button>
                 </div>

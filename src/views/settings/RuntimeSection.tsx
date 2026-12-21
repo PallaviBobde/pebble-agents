@@ -46,6 +46,7 @@ function Choice({
 }
 
 export function RuntimeSection() {
+  const provider = useSettings((s) => s.provider);
   const runtime = useSettings((s) => s.runtime);
   const setRuntime = useSettings((s) => s.setRuntime);
   const apiKey = useSettings((s) => s.apiKey);
@@ -158,6 +159,15 @@ export function RuntimeSection() {
           </div>
         )}
 
+        {provider && (
+          <Choice
+            selected={runtime === "library"}
+            onSelect={() => setRuntime("library")}
+            title={provider.model}
+            body="Manage this connection in Settings → Models."
+            badge={<Badge>{provider.kind}</Badge>}
+          />
+        )}
         {/* Optional fallback: the metered API. */}
         <Choice
           selected={runtime === "api"}

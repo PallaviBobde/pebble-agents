@@ -25,7 +25,7 @@ const SETTINGS_KEY = "forge.settings";
 const GAPS_KEY = "forge.gaps";
 const PUBLISHED_KEY = "forge.published";
 /** Fields that must never leave the device inside a backup file. */
-const SECRET_FIELDS = ["apiKey", "ccToken"] as const;
+const SECRET_FIELDS = ["apiKey", "ccToken", "provider", "lastUsed", "cleanup", "checkedModels", "voiceKey"] as const;
 
 const isForgeKey = (k: string) => k.startsWith("forge.");
 
@@ -155,11 +155,11 @@ export function applyBackup(raw: unknown, store: Storage = localStorage): void {
   discardPendingWrites();
   const secrets = deviceSecrets(store);
   const current = store.getItem(SETTINGS_KEY);
-  const keep: Record<string, string> = {};
+  const keep: Record<string, unknown> = {};
   if (current) {
     try {
       const state = JSON.parse(current)?.state ?? {};
-      for (const f of SECRET_FIELDS) if (state[f]) keep[f] = state[f];
+      for (const f of SECRET_FIELDS) if (state[f] !== undefined) keep[f] = state[f];
     } catch {
       // Nothing worth keeping from a corrupt blob.
     }

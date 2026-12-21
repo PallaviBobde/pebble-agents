@@ -3,6 +3,7 @@ mod channels;
 mod claude_code;
 mod desktop;
 mod e2e;
+mod models;
 mod net;
 mod pty;
 mod record;
@@ -46,6 +47,8 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            models::local_model,
+            models::machine_stats,
             pty::pty_spawn,
             pty::pty_write,
             pty::pty_resize,

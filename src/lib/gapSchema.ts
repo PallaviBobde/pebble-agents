@@ -165,7 +165,10 @@ function agent(raw: unknown, field: string, gapId: string): Agent {
     emoji: str(a.emoji, `${field}.emoji`, "🤖", 16),
     systemPrompt: str(a.systemPrompt, `${field}.systemPrompt`, "You are a helpful assistant."),
     model: knownModel(a.model),
-    runtime: a.runtime === "api" || a.runtime === "claude-code" || a.runtime === "codex" ? a.runtime : undefined,
+    runtime:
+      a.runtime === "library" || a.runtime === "api" || a.runtime === "claude-code" || a.runtime === "codex"
+        ? a.runtime
+        : undefined,
     execution: a.execution === "restricted" ? "restricted" : undefined,
     reviewMemory: a.reviewMemory === true ? true : undefined,
     temperature: num(a.temperature, 0.7, 0, 1),

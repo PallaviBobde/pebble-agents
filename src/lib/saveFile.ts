@@ -41,3 +41,22 @@ export async function saveTextFile(
   await writeTextFile(path, contents);
   return { saved: true, path };
 }
+
+export const saveVideo = (blob: Blob) => saveMedia(blob, "mp4");
+export async function saveMedia(blob: Blob, ext: "mp4" | "png" | "jpeg" | "webp") {
+  const defaultPath = "forge-output." + ext;
+  if (isDesktop()) {
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    const path = await save({ defaultPath, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
+    if (!path) return false;
+    const { writeFile } = await import("@tauri-apps/plugin-fs");
+    await writeFile(path, new Uint8Array(await blob.arrayBuffer()));
+  } else {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = defaultPath;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+  return true;
+}

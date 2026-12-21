@@ -31,6 +31,7 @@ pub struct ChannelState {
 /// a Discord CDN URL; `channel_fetch_file` turns it into a local path.
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct FileRef {
+    voice: bool,
     file_ref: String,
     name: String,
 }

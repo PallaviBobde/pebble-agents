@@ -8,6 +8,7 @@ fn telegram_files(msg: &serde_json::Value) -> Vec<FileRef> {
     if let Some(doc) = msg.get("document") {
         if let Some(id) = doc["file_id"].as_str() {
             files.push(FileRef {
+                voice: false,
                 file_ref: id.into(),
                 name: doc["file_name"].as_str().unwrap_or("document").into(),
             });
@@ -21,6 +22,7 @@ fn telegram_files(msg: &serde_json::Value) -> Vec<FileRef> {
                 .and_then(|p| p["file_unique_id"].as_str())
                 .unwrap_or("photo");
             files.push(FileRef {
+                voice: false,
                 file_ref: id.into(),
                 name: format!("photo_{uid}.jpg"),
             });
@@ -31,6 +33,7 @@ fn telegram_files(msg: &serde_json::Value) -> Vec<FileRef> {
             if let Some(id) = v["file_id"].as_str() {
                 let fallback = format!("{key}_{}", v["file_unique_id"].as_str().unwrap_or("file"));
                 files.push(FileRef {
+                    voice: key == "voice",
                     file_ref: id.into(),
                     name: v["file_name"].as_str().map(String::from).unwrap_or(fallback),
                 });
@@ -118,6 +121,7 @@ pub async fn telegram_start(
                         { "command": "status", "description": "What the agent is doing" },
                         { "command": "stop", "description": "Stop the current task" },
                         { "command": "new", "description": "Start a fresh conversation" },
+                        { "command": "live", "description": "Three screen updates, /stop to cancel" },
                         { "command": "screenshot", "description": "See your screen" },
                         { "command": "lock", "description": "End an Allow-15-min window" },
                         { "command": "help", "description": "What I can do" },
@@ -364,6 +368,7 @@ mod tests {
         assert_eq!(
             m.files,
             vec![FileRef {
+                voice: false,
                 file_ref: "F1".into(),
                 name: "notes.pdf".into()
             }]

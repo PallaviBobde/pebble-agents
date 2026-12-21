@@ -13,7 +13,11 @@ import "./styles/globals.css";
 import { foldBrainsIntoAgents } from "./lib/foldBrains";
 import { installGlobalErrorHandlers } from "./lib/log";
 
+import { maintainLibrary } from "./lib/modelLibrary";
 installGlobalErrorHandlers();
+const cleanModels = () => void maintainLibrary().catch((e) => console.warn("Model cleanup deferred", e));
+cleanModels();
+window.setInterval(cleanModels, 86400000);
 
 // Stores hydrate synchronously from localStorage, so this sees the saved data.
 foldBrainsIntoAgents();

@@ -136,6 +136,8 @@ fn discord_inbound(
             a.iter()
                 .filter_map(|att| {
                     Some(FileRef {
+                        voice: att.get("waveform").is_some()
+                            && att["content_type"].as_str().is_some_and(|v| v.starts_with("audio/")),
                         file_ref: att["url"].as_str()?.into(),
                         name: att["filename"].as_str().unwrap_or("attachment").into(),
                     })

@@ -5,6 +5,12 @@ import { currentModel } from "@/types/domain";
 import type { ModelId, RuntimeKind, Settings, ThemeName } from "@/types/domain";
 
 interface SettingsStore extends Settings {
+  provider?: import("@/lib/modelLibrary").Provider;
+  lastUsed?: Record<string, number>;
+  cleanup?: boolean;
+  autoRoute?: boolean;
+  voiceKey?: string;
+  checkedModels?: Record<string, boolean>;
   setApiKey: (key: string) => void;
   setCcToken: (token: string) => void;
   setDefaultModel: (m: ModelId) => void;
@@ -36,6 +42,7 @@ export const useSettings = create<SettingsStore>()(
   persist(
     (set) => ({
       ...initial,
+      cleanup: true,
       setApiKey: (apiKey) => set({ apiKey }),
       setCcToken: (ccToken) => set({ ccToken }),
       setDefaultModel: (defaultModel) => set({ defaultModel }),
@@ -45,7 +52,16 @@ export const useSettings = create<SettingsStore>()(
       setKeepAwake: (keepAwake) => set({ keepAwake }),
       setPriceOverride: (model, price) => set((s) => ({ priceOverrides: { ...s.priceOverrides, [model]: price } })),
       completeOnboarding: () => set({ onboarded: true }),
-      reset: () => set(initial),
+      reset: () =>
+        set({
+          ...initial,
+          autoRoute: false,
+          voiceKey: undefined,
+          provider: undefined,
+          cleanup: true,
+          lastUsed: undefined,
+          checkedModels: undefined,
+        }),
     }),
     {
       name: STORE_KEY,

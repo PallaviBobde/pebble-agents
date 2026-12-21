@@ -3,12 +3,13 @@ import { invoke, isDesktop } from "@/lib/platform";
 import { useSettings } from "@/stores/settings";
 import type { RuntimeKind } from "@/types/domain";
 
-type Cli = Exclude<RuntimeKind, "api">;
+type Cli = Exclude<RuntimeKind, "api" | "library">;
 type CliStatus = { available: boolean; signed_in: boolean };
 const commands: Record<Cli, string> = { codex: "codex_cli_detect", "claude-code": "claude_code_auth_status" };
 
 export function useChatConnections(runtime: RuntimeKind) {
   const desktop = isDesktop();
+  const provider = useSettings((s) => s.provider);
   const apiKey = useSettings((s) => s.apiKey);
   const ccToken = useSettings((s) => s.ccToken);
   const [status, setStatus] = useState<Partial<Record<Cli, CliStatus | "unknown">>>({});
@@ -37,6 +38,7 @@ export function useChatConnections(runtime: RuntimeKind) {
   }, [needsCliCheck, refresh, invalidate]);
 
   function availability(runtime: RuntimeKind) {
+    if (runtime === "library") return provider && (desktop || provider.kind === "cloud") ? "ready" : "configure";
     if (runtime === "api") return apiKey ? "ready" : "key";
     if (!desktop) return "desktop";
     const info = status[runtime];

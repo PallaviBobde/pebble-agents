@@ -7,7 +7,8 @@ import { pickAgent, runPackTurn } from "../pack";
 import { isRestricted } from "../agentPermissions";
 import { useConversations } from "@/stores/conversations";
 import { useGaps } from "@/stores/gaps";
-import { hasPendingFor } from "./approvals";
+import { useSettings } from "@/stores/settings";
+import { hasPendingFor, remoteApprove } from "./approvals";
 import { chatKeyOf, hostChannels, isPack, quiet, rt, sendText, type Host, type InboundMessage } from "./send";
 import { channelKey } from "@/stores/channelRuntime";
 
@@ -72,6 +73,41 @@ async function runForChat(host: Host, ref: ChannelRef, msg: InboundMessage): Pro
   const typingTimer = setInterval(typing, TYPING_REFRESH_MS);
 
   try {
+    const voice = msg.files.find((f) => f.voice);
+    if (voice) {
+      const voiceKey = useSettings.getState().voiceKey;
+      if (
+        !voiceKey ||
+        !ref.remote ||
+        msg.files.length !== 1 ||
+        msg.text.trim() ||
+        (isPack(host) ? host.agents.some(isRestricted) : isRestricted(host))
+      ) {
+        await sendText(
+          ref,
+          "Send one voice note without a caption. Enable Voice in Settings → Models and remote control for an unrestricted bot first.",
+        );
+        return;
+      }
+      const transcript = await invoke<string>("channel_fetch_file", {
+        kind: ref.kind,
+        token: ref.token,
+        fileRef: voice.file_ref,
+        name: voice.name,
+        voiceKey,
+      });
+      controller.signal.throwIfAborted();
+      if (!stillPaired(host, ref)) return;
+      const decision = await remoteApprove({
+        channel: ref,
+        signal: controller.signal,
+        fresh: true,
+        title: "Run this voice request?",
+        body: JSON.stringify(transcript),
+      });
+      if (decision !== "ok" || !stillPaired(host, ref) || controller.signal.aborted) return;
+      msg = { ...msg, text: transcript, files: [] };
+    }
     const origin = { kind: ref.kind, key: chatKey, from: msg.from };
     const conversations = useConversations.getState();
     const conversationId = isPack(host)
@@ -112,6 +148,22 @@ async function runForChat(host: Host, ref: ChannelRef, msg: InboundMessage): Pro
 
 const latest = (host: Host): Host | undefined =>
   isPack(host) ? useGaps.getState().findGap(host.id) : useGaps.getState().findAgent(host.id)?.agent;
+
+export function stillPaired(host: Host, ref: ChannelRef) {
+  const current = latest(host);
+  return current &&
+    rt().running[ref.key] &&
+    hostChannels(current).some(
+      (c) =>
+        channelKey(current.id, c.id) === ref.key &&
+        c.status === "active" &&
+        c.remoteControl &&
+        c.token === ref.token &&
+        c.owners?.some((o) => o.id === ref.senderId && o.chatId === ref.chatId),
+    )
+    ? current
+    : undefined;
+}
 
 /** One task at a time per chat; later messages wait their turn. */
 export function enqueue(host: Host, ref: ChannelRef, msg: InboundMessage): void {

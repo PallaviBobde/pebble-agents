@@ -126,7 +126,7 @@ export type AgentStatus = "active" | "paused";
  *  - "claude-code" — the local Claude Code CLI, on your subscription (nothing metered).
  *  - "codex" — the local Codex CLI, using your ChatGPT allowance.
  */
-export type RuntimeKind = "api" | "claude-code" | "codex";
+export type RuntimeKind = "api" | "claude-code" | "codex" | "library";
 
 /** A skill is a named capability the agent can invoke (a tool). */
 export interface Skill {
@@ -349,7 +349,7 @@ export interface Run {
   tokensOut: number;
   costUsd: number;
   /** Which model and runtime actually served this run. */
-  model?: ModelId;
+  model?: string;
   runtime?: RuntimeKind;
   /** Set on failures, so the error mix is countable rather than free text. */
   errorKind?: ErrorKind;

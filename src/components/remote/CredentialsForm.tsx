@@ -2,6 +2,7 @@ import { useState } from "react";
 import clsx from "clsx";
 import type { Channel } from "@/types/domain";
 import { Button, Field } from "@/components/ui";
+import { isDesktop } from "@/lib/platform";
 import type { ChannelKind } from "./provider";
 
 export function CredentialsForm({
@@ -21,7 +22,17 @@ export function CredentialsForm({
   const ready = token.trim() && (kind === "telegram" || channelId.trim());
 
   return (
-    <div className="space-y-3">
+    <form
+      className="space-y-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!ready) return;
+        onSave(
+          { token: token.trim(), ...(kind === "discord" ? { config: { channelId: channelId.trim(), trigger } } : {}) },
+          true,
+        );
+      }}
+    >
       <p className="text-[13px] text-ink-2">
         {kind === "telegram" ? (
           <>
@@ -37,6 +48,7 @@ export function CredentialsForm({
           <input
             className="input font-mono"
             type="password"
+            autoFocus
             autoComplete="off"
             placeholder={kind === "telegram" ? "123456789:AA…" : "MTA2…"}
             value={token}
@@ -64,27 +76,14 @@ export function CredentialsForm({
       )}
       <div className="flex justify-end gap-2">
         {onCancel && (
-          <Button variant="ghost" onClick={onCancel}>
+          <Button type="button" variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
         )}
-        <Button
-          variant="primary"
-          icon="bolt"
-          disabled={!ready}
-          onClick={() =>
-            onSave(
-              {
-                token: token.trim(),
-                ...(kind === "discord" ? { config: { channelId: channelId.trim(), trigger } } : {}),
-              },
-              true,
-            )
-          }
-        >
-          Connect &amp; start
+        <Button type="submit" variant="primary" icon="bolt" disabled={!ready}>
+          {isDesktop() ? "Connect & start" : "Save connection"}
         </Button>
       </div>
-    </div>
+    </form>
   );
 }

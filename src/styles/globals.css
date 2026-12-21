@@ -598,49 +598,9 @@ body {
   height: 100%;
 }
 
-@layer components {
-  .assistant-card {
-    @apply flex flex-col rounded-2xl border border-border bg-surface p-6 transition-colors hover:border-border-strong hover:bg-surface-2/50;
-  }
-}
-
-/* Keep the conversation usable in a narrow preview or compact window. */
-@media (max-width: 639px) {
-  .forge-sidebar {
-    width: 72px;
-  }
-  .forge-sidebar > div:first-child {
-    padding-left: 24px;
-  }
-  .forge-sidebar > div:first-child > span {
-    display: none;
-  }
-  .forge-sidebar nav a,
-  .forge-sidebar nav button,
-  .forge-sidebar > div a {
-    justify-content: center;
-    padding-left: 8px;
-    padding-right: 8px;
-  }
-  .forge-sidebar a > span,
-  .forge-sidebar button > span,
-  .forge-sidebar kbd {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .forge-sidebar > div:last-child > div:last-child {
-    display: none;
-  }
-  .forge-sidebar #more-navigation {
-    padding-left: 0;
-    border-left: 0;
-  }
-  .forge-sidebar nav button > svg:last-child {
-    display: none;
-  }
+/* Let chat, terminal and the editor use the area below the compact header. */
+.forge-main > .h-screen {
+  height: 100%;
 }
 
 .welcome-panel {
@@ -706,5 +666,46 @@ body {
     display: block;
     color: rgb(var(--ink-3));
     font-size: 10px;
+  }
+}
+
+.home-intro {
+  background: linear-gradient(125deg, rgb(var(--brand) / 0.1), transparent 80%), rgb(var(--surface));
+}
+.home-sky {
+  background: url("/forge-horizon.svg") right top / auto 138px no-repeat;
+  height: 138px;
+  mask-image: linear-gradient(90deg, transparent max(36%, calc(100% - 426px)), #000 80%);
+}
+[data-theme="paper"] .home-sky {
+  opacity: 0.76;
+}
+@media (max-width: 1023px) {
+  .home-sky {
+    background-position: right -32px top;
+    mask-image: linear-gradient(90deg, transparent 40%, #000 92%);
+  }
+}
+@media (max-width: 639px) {
+  .home-sky {
+    background-position: right -90px top;
+    background-size: auto 141px;
+    mask-image: linear-gradient(90deg, transparent 53%, #000 100%);
+  }
+}
+
+@media (max-height: 690px) {
+  #workspace-nav nav > a,
+  #workspace-nav nav > button {
+    min-height: 34px;
+  }
+  #workspace-nav nav h2 {
+    padding-top: 8px;
+  }
+  #workspace-nav nav > * + * {
+    margin-top: 2px;
+  }
+  #workspace-nav > div:last-child {
+    padding-block: 6px;
   }
 }

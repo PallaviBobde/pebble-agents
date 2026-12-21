@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link, useInRouterContext } from "react-router-dom";
 import { installClaudeCode } from "@/lib/claudeCode";
 import { errorMessage } from "@/lib/runError";
 import type { useChatConnections } from "@/hooks/useChatConnections";
@@ -6,6 +7,7 @@ import type { RuntimeKind } from "@/types/domain";
 import { Button, Field, Modal } from "./ui";
 
 const LABELS: Record<RuntimeKind, string> = {
+  library: "Model library",
   codex: "ChatGPT",
   "claude-code": "Claude subscription",
   api: "Anthropic API key",
@@ -41,13 +43,19 @@ export function ConnectChat({
     intro.current?.focus();
   }, []);
   const { desktop, refresh } = connections;
+  const canBrowseModels = useInRouterContext() && !apiOnly;
   useEffect(() => {
     if (!desktop) return;
     refresh();
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, [desktop, refresh]);
-  const options = connections.desktop && !apiOnly ? PROVIDERS : PROVIDERS.filter((item) => item === "api");
+  const options: RuntimeKind[] = apiOnly
+    ? ["api"]
+    : [
+        ...(connections.desktop ? PROVIDERS : ["api" as const]),
+        ...(connections.availability("library") === "ready" ? ["library" as const] : []),
+      ];
   const recommended = [runtime, ...options].find(
     (item) => options.includes(item) && connections.availability(item) === "ready",
   );
@@ -60,13 +68,13 @@ export function ConnectChat({
     PROVIDERS.some((option) => connections.availability(option) === "checking");
   const existingSetup = PROVIDERS.find((option) => connections.availability(option) === "signin");
   const active =
-    connections.desktop && !apiOnly
+    (connections.desktop || options.includes("library")) && !apiOnly
       ? (choice ??
         (showAll || checking ? null : (recommended ?? existingSetup ?? (runtime === "api" ? "codex" : runtime))))
       : "api";
   const status = active ? connections.availability(active) : null;
   const needsKey = active === "api" && (status !== "ready" || (forceSetup && runtime === "api"));
-  const reconnectCli = forceSetup && active === runtime && active !== "api";
+  const reconnectCli = forceSetup && active === runtime && active !== "api" && active !== "library";
 
   async function install() {
     setError("");
@@ -132,13 +140,19 @@ export function ConnectChat({
         <div className="space-y-3 rounded-xl border border-border bg-bg p-4">
           <p className="text-sm font-semibold">{LABELS[active]}</p>
           <p className="text-sm text-ink-2">
-            {active === "codex"
-              ? "Uses your ChatGPT Codex allowance."
-              : active === "claude-code"
-                ? "Uses your Claude Code connection and its usage limits."
-                : "Anthropic bills for replies sent with this key."}
+            {active === "library"
+              ? "Choose your model in Settings → Models."
+              : active === "codex"
+                ? "Uses your ChatGPT Codex allowance."
+                : active === "claude-code"
+                  ? "Uses your Claude Code connection and its usage limits."
+                  : "Anthropic bills for replies sent with this key."}
           </p>
-          {needsKey ? (
+          {status === "configure" ? (
+            canBrowseModels ? null : (
+              <Button onClick={onClose}>Close</Button>
+            )
+          ) : needsKey ? (
             <form
               className="space-y-3"
               onSubmit={(event) => {
@@ -210,11 +224,21 @@ export function ConnectChat({
           )}
         </div>
       )}
-      {!showAll && options.length > 1 && (
-        <Button variant="ghost" className="mt-3" onClick={() => setShowAll(true)}>
-          Other connection options
-        </Button>
-      )}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        {!showAll && options.length > 1 && (
+          <Button variant="ghost" onClick={() => setShowAll(true)}>
+            Other connection options
+          </Button>
+        )}
+        {canBrowseModels && !installing && (
+          <Link
+            to={desktop ? "/settings?tab=models&section=local" : "/settings?tab=models&section=cloud"}
+            className="btn-ghost text-brand"
+          >
+            Browse models
+          </Link>
+        )}
+      </div>
     </Modal>
   );
 }

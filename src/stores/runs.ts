@@ -10,6 +10,7 @@ interface RunStore {
   finishRun: (
     id: string,
     patch: {
+      model?: string;
       status: Run["status"];
       tokensIn: number;
       tokensOut: number;

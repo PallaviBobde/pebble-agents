@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
 import { PageBody, PageHeader } from "@/components/Shell";
 import { Button, Card, CardHeader, EmptyState, Field, Modal, Toggle } from "@/components/ui";
+import { CreateAssistant } from "@/components/CreateAssistant";
+import { PROVIDER } from "@/components/remote/provider";
 import { Icon } from "@/components/Icon";
 import { ChannelCard, type ChannelKind } from "@/components/remote/ChannelCard";
 import { useGaps } from "@/stores/gaps";
@@ -11,6 +13,8 @@ import { useChannelRuntime, channelKey, type RemoteActivity } from "@/stores/cha
 import { answerApproval, hostChannels, isPack, syncKeepAwake, type Host } from "@/lib/channelRuntime";
 import { isDesktop } from "@/lib/platform";
 import { relativeTime } from "@/lib/format";
+
+const providers: ChannelKind[] = ["telegram", "discord"];
 
 /**
  * The phone side of Forge in one place: which packs and agents are reachable,
@@ -27,10 +31,10 @@ export function RemoteView() {
   // An agent page links here with ?agent=<id> (a pack with ?pack=<id>): open its phone setup.
   const preselect = params.get("agent") ?? params.get("pack") ?? "";
   // Arriving with ?agent= opens the dialog; closing it clears the param.
-  const [opened, setConnectOpen] = useState(false);
+  const [opened, setConnectOpen] = useState<ChannelKind>();
   const connectOpen = opened || !!preselect;
   const closeConnect = () => {
-    setConnectOpen(false);
+    setConnectOpen(undefined);
     if (preselect) setParams({}, { replace: true });
   };
 
@@ -47,7 +51,10 @@ export function RemoteView() {
   );
   const packBots = connections.filter((c) => isPack(c.host));
   const agentBots = connections.filter((c) => !isPack(c.host));
-  const agentName = (key: string) => hosts.find((h) => key.startsWith(`${h.id}__`))?.name ?? "Bot";
+  const agentName = (key: string) => {
+    const connection = connections.find((c) => c.key === key);
+    return connection ? `${connection.host.name} · ${PROVIDER[connection.kind].name}` : "Bot";
+  };
 
   return (
     <div>
@@ -55,15 +62,20 @@ export function RemoteView() {
         title="Phone access"
         subtitle="Chat with your assistants on Telegram or Discord."
         actions={
-          <Button variant="primary" icon="plus" onClick={() => setConnectOpen(true)} disabled={gaps.length === 0}>
-            Connect
-          </Button>
+          connections.length > 0 && (
+            <Button variant="primary" icon="plus" onClick={() => setConnectOpen("telegram")}>
+              Connect a bot
+            </Button>
+          )
         }
       />
-      <PageBody className="space-y-6">
+      <PageBody className="max-w-3xl space-y-5">
         {approvals.length > 0 && (
           <Card className="border-warn/30">
-            <CardHeader title="Waiting for approval" hint="Answered here or on the phone — whichever comes first." />
+            <CardHeader
+              title="Waiting for approval"
+              hint="Respond here or in the paired chat. The first response counts."
+            />
             <ul className="divide-y divide-border">
               {approvals.map((a) => (
                 <li key={a.id} className="flex flex-wrap items-start gap-3 py-3 first:pt-0 last:pb-0">
@@ -91,63 +103,110 @@ export function RemoteView() {
           </Card>
         )}
 
-        <div className="mx-auto grid max-w-3xl gap-4">
-          <div className="space-y-4">
-            {connections.length === 0 ? (
+        <div className="space-y-5">
+          {connections.length === 0 ? (
+            !hosts.length ? (
               <Card>
                 <EmptyState
                   icon="phone"
-                  title="Chat from your phone"
-                  body="Connect an assistant or team, then pair your phone to start chatting."
+                  title="Start with an assistant"
+                  body="Create an assistant, then connect it to your phone."
+                  action={<CreateAssistant />}
                 />
               </Card>
             ) : (
-              <>
-                <BotSection title="Teams" hint="One connection for the whole team." bots={packBots} />
-                <BotSection title="Assistants" hint="One connection for each assistant." bots={agentBots} />
-              </>
-            )}
+              <section>
+                <h2 className="mb-3 text-sm font-semibold">Connect your first bot</h2>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {providers.map((kind) => (
+                    <button
+                      key={kind}
+                      aria-label={`Connect ${PROVIDER[kind].name}`}
+                      onClick={() => setConnectOpen(kind)}
+                      className="card group flex flex-col items-start gap-3 p-5 text-left transition-colors hover:border-brand/60 hover:bg-surface-2"
+                    >
+                      <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand/10 text-brand">
+                        <Icon name={PROVIDER[kind].icon} size={21} />
+                      </span>
+                      <span className="font-semibold">{PROVIDER[kind].name}</span>
+                      <span className="flex-1 text-[13px] leading-relaxed text-ink-2">
+                        {kind === "telegram"
+                          ? "Start a private chat with your bot. You’ll need a token from @BotFather."
+                          : "Use a channel in your server. Have your bot token and channel ID ready."}
+                      </span>
+                      <span className="mt-1 flex items-center gap-1.5 text-[13px] font-medium text-brand">
+                        Connect {PROVIDER[kind].name}
+                        <Icon name="arrowRight" size={15} />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-ink-3">
+                  <Icon name="shield" size={15} className="mt-0.5 shrink-0" />
+                  Only paired accounts can use your bot. You decide whether to allow remote control.
+                </p>
+              </section>
+            )
+          ) : (
+            <>
+              <BotSection title="Teams" hint="One connection for the whole team." bots={packBots} />
+              <BotSection title="Assistants" hint="One connection for each assistant." bots={agentBots} />
+            </>
+          )}
+          <div className="card divide-y divide-border">
+            <details className="group">
+              <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-4 text-sm font-medium">
+                <Icon name="monitor" size={17} className="text-ink-3" />
+                Mac permissions and sleep
+                <Icon name="chevron" size={14} className="ml-auto text-ink-3 group-open:rotate-90" />
+              </summary>
+              <div className="space-y-4 px-5 pb-5">
+                <Toggle
+                  checked={keepAwake}
+                  onChange={(on) => {
+                    setKeepAwake(on);
+                    setTimeout(syncKeepAwake);
+                  }}
+                  label="Keep awake while remote control is live"
+                  description="A sleeping Mac can’t answer. Closing the window keeps Forge running. Press ⌘Q to quit."
+                />
+                <Permissions />
+              </div>
+            </details>
+            <Link
+              to="/settings?tab=models&section=voice"
+              className="flex items-center gap-3 px-5 py-4 text-sm font-medium hover:text-brand"
+            >
+              <Icon name="message" size={17} className="text-ink-3" />
+              Voice requests
+              <Icon name="chevron" size={14} className="ml-auto text-ink-3" />
+            </Link>
+            <details className="group">
+              <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-4 text-sm font-medium">
+                <Icon name="activity" size={17} className="text-ink-3" />
+                Recent activity
+                <span className="text-xs text-ink-3">{activity.length}</span>
+                <Icon name="chevron" size={14} className="ml-auto text-ink-3 group-open:rotate-90" />
+              </summary>
+              {activity.length === 0 ? (
+                <p className="px-5 pb-5 text-xs text-ink-3">
+                  Messages, approvals and security events from this session will appear here.
+                </p>
+              ) : (
+                <ul className="max-h-[420px] overflow-y-auto border-t border-border">
+                  {activity.map((e, i) => (
+                    <ActivityRow key={`${e.at}-${i}`} entry={e} agent={agentName(e.key)} />
+                  ))}
+                </ul>
+              )}
+            </details>
           </div>
-
-          <details className="rounded-xl border border-border p-4">
-            <summary className="cursor-pointer text-sm font-medium">Computer settings and activity</summary>
-            <div className="mt-4 space-y-4">
-              <Card>
-                <CardHeader title="This Mac" hint="What remote work needs from the computer." />
-                <div className="space-y-4">
-                  <Toggle
-                    checked={keepAwake}
-                    onChange={(on) => {
-                      setKeepAwake(on);
-                      setTimeout(syncKeepAwake);
-                    }}
-                    label="Keep awake while remote control is live"
-                    description="A sleeping Mac can't answer. Closing the window keeps Forge running; ⌘Q quits."
-                  />
-                  <Permissions />
-                </div>
-              </Card>
-
-              <Card className="p-0">
-                <div className="px-5 pt-5">
-                  <CardHeader title="Activity" hint="Messages, approvals and security events this session." />
-                </div>
-                {activity.length === 0 ? (
-                  <p className="px-5 pb-5 text-xs text-ink-3">Nothing yet.</p>
-                ) : (
-                  <ul className="max-h-[420px] overflow-y-auto border-t border-border">
-                    {activity.map((e, i) => (
-                      <ActivityRow key={`${e.at}-${i}`} entry={e} agent={agentName(e.key)} />
-                    ))}
-                  </ul>
-                )}
-              </Card>
-            </div>
-          </details>
         </div>
       </PageBody>
 
-      {connectOpen && <ConnectModal key={preselect} onClose={closeConnect} initialAgentId={preselect} />}
+      {connectOpen && (
+        <ConnectModal key={preselect} onClose={closeConnect} initialAgentId={preselect} initialKind={opened} />
+      )}
     </div>
   );
 }
@@ -188,7 +247,9 @@ function Permissions() {
     void import("@tauri-apps/plugin-opener").then(({ openUrl }) => openUrl(PANES[pane]));
   return (
     <div className="space-y-2 border-t border-border pt-4">
-      <div className="text-xs text-ink-3">To see the screen and click or type, macOS needs to allow Forge once:</div>
+      <div className="text-xs text-ink-3">
+        Allow Screen Recording for screenshots and Accessibility for clicks and typing.
+      </div>
       <div className="flex flex-wrap gap-2">
         <Button className="h-7 px-2 text-xs" icon="monitor" disabled={!isDesktop()} onClick={() => open("screen")}>
           Screen Recording
@@ -233,21 +294,40 @@ function BotSection({
 function ConnectModal({
   onClose,
   initialAgentId = "",
+  initialKind = "telegram",
 }: {
   onClose: () => void;
   /** A pack's or an agent's id to open on. */
   initialAgentId?: string;
+  initialKind?: ChannelKind;
 }) {
   const gaps = useGaps((s) => s.gaps);
   const hosts: Host[] = [...gaps, ...gaps.flatMap((g) => g.agents)];
   // Keyed on initialAgentId by the parent, so a new preselect starts fresh.
   const [hostId, setHostId] = useState(initialAgentId);
-  const [kind, setKind] = useState<ChannelKind>("telegram");
+  const [kind, setKind] = useState<ChannelKind>(initialKind);
   const [chosen, setChosen] = useState(false);
   const host = hosts.find((item) => item.id === hostId) ?? gaps[0]?.agents[0] ?? gaps[0];
 
+  const connection = host && hostChannels(host).find((c) => c.kind === kind);
+  const running = useChannelRuntime((s) => !!connection && !!s.running[channelKey(host.id, connection.id)]);
+  const step = !chosen ? 0 : running ? 2 : 1;
   return (
     <Modal open onClose={onClose} title="Connect to your phone" width={620}>
+      <ol aria-label="Setup progress" className="mb-5 grid grid-cols-3 gap-2">
+        {["Choose", "Connect", "Pair"].map((label, i) => (
+          <li
+            key={label}
+            aria-current={i === step ? "step" : undefined}
+            className={clsx(
+              "flex items-center gap-1.5 border-b-2 pb-2 text-xs font-medium",
+              i <= step ? "border-brand text-brand" : "border-border text-ink-3",
+            )}
+          >
+            {i < step ? <Icon name="check" size={14} /> : i + 1} {label}
+          </li>
+        ))}
+      </ol>
       {!chosen || !host ? (
         <div className="space-y-4">
           <Field label="Who do you want to chat with?">
@@ -266,12 +346,26 @@ function ConnectModal({
               ))}
             </select>
           </Field>
-          <Field label="Which app do you use?">
-            <select className="input" value={kind} onChange={(event) => setKind(event.target.value as ChannelKind)}>
-              <option value="telegram">Telegram</option>
-              <option value="discord">Discord</option>
-            </select>
-          </Field>
+          <fieldset>
+            <legend className="label mb-2">Messaging app</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {providers.map((p) => (
+                <button
+                  key={p}
+                  aria-pressed={kind === p}
+                  onClick={() => setKind(p)}
+                  className={clsx(
+                    "flex items-center gap-2 rounded-lg border px-3 py-3 text-sm font-medium",
+                    kind === p ? "border-brand bg-brand/10 text-brand" : "border-border hover:bg-surface-2",
+                  )}
+                >
+                  <Icon name={PROVIDER[p].icon} size={16} />
+                  {PROVIDER[p].name}
+                  {kind === p && <Icon name="check" className="ml-auto" size={15} />}
+                </button>
+              ))}
+            </div>
+          </fieldset>
           <div className="flex justify-end">
             <Button variant="primary" disabled={!host} onClick={() => setChosen(true)}>
               Continue
@@ -285,11 +379,7 @@ function ConnectModal({
             <Button variant="ghost" onClick={() => setChosen(false)}>
               Back
             </Button>
-            <Button onClick={onClose}>
-              {hostChannels(host).some((channel) => channel.kind === kind && channel.owners?.length)
-                ? "Done"
-                : "Close setup"}
-            </Button>
+            <Button onClick={onClose}>{connection?.owners?.length ? "Done" : "Close setup"}</Button>
           </div>
         </div>
       )}

@@ -40,20 +40,23 @@ export async function recordRun(
   opts: RunOptions = {},
 ): Promise<AgentTurnResult> {
   const runs = useRuns.getState();
+  const settings = useSettings.getState();
+  const runtime = runtimeFor(agent, settings.runtime);
+  const model = runtime === "library" ? settings.provider?.model : agent.model;
   const runId = runs.startRun({
     gapId: agent.gapId,
     agentId: agent.id,
     agentName: agent.name,
     trigger,
     // Recorded here so no call site can forget them.
-    model: agent.model,
-    runtime: runtimeFor(agent, useSettings.getState().runtime),
+    model,
+    runtime,
     ...(opts.group ? { group: opts.group } : {}),
   });
 
   const startedAt = Date.now();
   // runId is the correlation id: every entry for this run carries it.
-  const ctx = { runId, agentId: agent.id, trigger, model: agent.model };
+  const ctx = { runId, agentId: agent.id, trigger, model };
   log.info("run started", ctx);
   try {
     const result = await invoke();
@@ -64,6 +67,7 @@ export async function recordRun(
       tokensOut: result.outputTokens,
     });
     runs.finishRun(runId, {
+      ...(result.servedModel ? { model: result.servedModel } : {}),
       status: result.incomplete ? "error" : "success",
       ...(result.incomplete ? { errorKind: "other" as const } : {}),
       tokensIn: result.inputTokens,

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import { BotFace, BotStack } from "@/components/BotFace";
 import { ConnectChat } from "@/components/ConnectChat";
 import clsx from "clsx";
@@ -20,6 +20,7 @@ import { useChatConnections } from "@/hooks/useChatConnections";
 import { classifyError, recoveryMessage } from "@/lib/runError";
 import { isRestricted, runtimeFor } from "@/lib/agentPermissions";
 import { useGitHubPermissions } from "@/stores/githubPermissions";
+import { chatDrafts, saveChatDraft } from "@/lib/chatDrafts";
 import { failedTurn } from "@/lib/conversationTurn";
 
 /**
@@ -33,25 +34,28 @@ export function Chat(
   const newConversation = useConversations((s) => s.newConversation);
   const newPackConversation = useConversations((s) => s.newPackConversation);
   const conversations = useConversations((s) => s.conversations);
+  const modelName = useSettings((s) => s.provider?.model);
   const defaultRuntime = useSettings((s) => s.runtime);
 
   const fresh = () => (gap ? newPackConversation(gap.id) : newConversation(target.agent.id));
   // Open on the latest desk chat, without creating one: creating while the
   // screen draws updates the store mid-render, and merely visiting left empty
   // "New chat" entries behind. The first send creates it instead.
-  const [convId, setConvId] = useState(
-    () =>
-      useConversations
-        .getState()
-        .conversations.find(
-          (c) => c.id === target.initialConversationId && (gap ? c.gapId === gap.id : c.agentId === target.agent.id),
-        )?.id ??
-      useConversations
-        .getState()
-        .conversations.filter((c) => !c.origin && (gap ? c.gapId === gap.id : c.agentId === target.agent.id))
-        .sort((a, b) => b.updatedAt - a.updatedAt)[0]?.id ??
-      "",
+  const [thread, setThread] = useState(() =>
+    target.initialConversationId === "new"
+      ? ""
+      : (useConversations
+          .getState()
+          .conversations.find(
+            (c) => c.id === target.initialConversationId && (gap ? c.gapId === gap.id : c.agentId === target.agent.id),
+          )?.id ??
+        useConversations
+          .getState()
+          .conversations.filter((c) => !c.origin && (gap ? c.gapId === gap.id : c.agentId === target.agent.id))
+          .sort((a, b) => b.updatedAt - a.updatedAt)[0]?.id ??
+        ""),
   );
+  const convId = thread.startsWith("draft:") ? "" : thread;
   const conv = useConversations((s) => s.get(convId));
   const ownerId = gap ? gap.id : target.agent.id;
   const agentConvs = useMemo(
@@ -63,7 +67,12 @@ export function Chat(
   );
 
   const { send, stop, steer, streaming, runningElsewhere } = useChat(target, convId);
-  const [draft, setDraft] = useState("");
+  const owner = (gap ? "pack:" : "agent:") + ownerId;
+  const [draft, setDraftValue] = useState(() => chatDrafts(owner)?.get(thread) ?? "");
+  const setDraft = (text: string) => {
+    saveChatDraft(owner, thread, text);
+    setDraftValue(text);
+  };
   const [action, setAction] = useState<"menu" | "document" | "memory" | "routine" | null>(null);
   const [saved, setSaved] = useState("");
   const [connection, setConnection] = useState<{ agent?: Agent; repair: boolean }>();
@@ -71,6 +80,29 @@ export function Chat(
   const [collaborate, setCollaborate] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyQuery, setHistoryQuery] = useState("");
+  const [historyLimit, setHistoryLimit] = useState(40);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const query = historyQuery.trim().toLowerCase();
+  const matches = useMemo(
+    () =>
+      historyOpen && query
+        ? agentConvs.filter(
+            (c) =>
+              c.title.toLowerCase().includes(query) ||
+              c.origin?.from.toLowerCase().includes(query) ||
+              c.messages.some((m) => m.content.toLowerCase().includes(query)),
+          )
+        : agentConvs,
+    [historyOpen, query, agentConvs],
+  );
+  const unsent = historyOpen
+    ? Array.from(chatDrafts(owner) ?? []).filter(
+        ([id, text]) => (!id || id.startsWith("draft:")) && text.toLowerCase().includes(query),
+      )
+    : [];
+  useEffect(() => {
+    if (historyOpen) searchRef.current?.focus();
+  }, [historyOpen]);
   const [visibleCount, setVisibleCount] = useState(60);
   const [awayFromBottom, setAwayFromBottom] = useState(false);
   const followRef = useRef(true);
@@ -115,6 +147,13 @@ export function Chat(
   const pending = [...messages].reverse().find((m) => m.pending);
   const scrollRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const input = taRef.current;
+    if (input) {
+      input.style.height = "auto";
+      input.style.height = Math.min(input.scrollHeight, 160) + "px";
+    }
+  }, [draft]);
   const openConnection = () => {
     if (needsReconnect && !failure?.retryable && !draft.trim()) {
       const unsent = messages[messages.length - 2];
@@ -150,8 +189,10 @@ export function Chat(
   // A pack with no agents has nobody to answer.
   const nobody = !!gap && !agent;
   const switchChat = (id: string) => {
-    setConvId(id);
-    target.onConversationChange?.(id);
+    setThread(id);
+    setDraftValue(chatDrafts(owner)?.get(id) ?? "");
+    target.onConversationChange?.(id.startsWith("draft:") ? "" : id);
+    requestAnimationFrame(() => taRef.current?.focus());
     setHistoryOpen(false);
     setSaved("");
     setVisibleCount(60);
@@ -166,7 +207,6 @@ export function Chat(
     if (busy) {
       if (streaming && steer(draft) === "steered") {
         setDraft("");
-        if (taRef.current) taRef.current.style.height = "auto";
         return;
       }
       // `/btw` must not interrupt: hold it and send it when the turn settles.
@@ -181,7 +221,6 @@ export function Chat(
           into: convId,
         };
         setDraft("");
-        if (taRef.current) taRef.current.style.height = "auto";
       }
       return;
     }
@@ -194,13 +233,12 @@ export function Chat(
     let into = convId;
     if (!into) {
       into = fresh();
-      setConvId(into);
+      setThread(into);
       target.onConversationChange?.(into);
     }
     void send(draft, into, collaborate);
     setCollaborate(false);
     setDraft("");
-    if (taRef.current) taRef.current.style.height = "auto";
   };
   // A `/btw` typed mid-turn is answered as soon as that turn settles: queued in
   // `submit` (which also resolves the conversation) and fired here. No state is
@@ -226,65 +264,112 @@ export function Chat(
 
   return (
     <div className="relative flex h-full">
-      {/* Conversation list */}
       {historyOpen && (
-        <div className="absolute inset-y-0 left-0 z-20 flex w-64 flex-col border-r border-border bg-bg shadow-xl">
-          <div className="p-3">
-            <Button variant="outline" icon="plus" className="w-full" onClick={() => switchChat("")}>
-              New chat
-            </Button>
-          </div>
-          <div className="px-3 pb-3">
+        <Modal open title="Chat history" onClose={() => setHistoryOpen(false)} width={540}>
+          <div className="relative">
+            <Icon
+              name="search"
+              size={16}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3"
+            />
             <input
+              ref={searchRef}
               aria-label="Search conversation history"
-              className="input"
-              placeholder="Search history…"
+              className="input pl-9"
+              placeholder="Search titles and messages…"
               value={historyQuery}
-              onChange={(e) => setHistoryQuery(e.target.value)}
+              onChange={(e) => {
+                setHistoryQuery(e.target.value);
+                setHistoryLimit(40);
+              }}
             />
           </div>
-          <div className="flex-1 space-y-px overflow-y-auto px-2 pb-2">
-            {agentConvs
-              .filter((c) => c.title.toLowerCase().includes(historyQuery.toLowerCase()))
-              .slice(0, 100)
-              .map((c) => (
-                <button
-                  key={c.id}
-                  onClick={() => switchChat(c.id)}
-                  className={clsx(
-                    "block w-full rounded-md px-2.5 py-1.5 text-left transition-colors",
-                    c.id === convId ? "bg-surface-2 text-ink" : "text-ink-2 hover:bg-surface-2/50 hover:text-ink",
-                  )}
-                >
-                  <div className="truncate text-[13px]">{c.title || "New chat"}</div>
-                  <div className="flex items-center gap-1 truncate text-[11px] text-ink-3">
-                    {c.origin ? (
-                      <>
-                        <Icon name="phone" size={11} className="shrink-0" />
-                        <span className="truncate">
-                          {c.origin.kind === "telegram" ? "Telegram" : "Discord"} · {c.origin.from}
-                        </span>
-                      </>
-                    ) : (
-                      relativeTime(c.updatedAt)
-                    )}
+          <div className="mt-3 max-h-[52vh] space-y-1 overflow-y-auto">
+            {unsent.map(([id, text]) => (
+              <button
+                key={id}
+                onClick={() => switchChat(id)}
+                aria-current={id === thread ? true : undefined}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-surface-2 aria-current:bg-brand/10"
+              >
+                <Icon name="edit" size={16} className="shrink-0 text-ink-3" />
+                <span className="min-w-0 flex-1 truncate">{text}</span>
+                <span className="text-xs text-brand">Draft</span>
+              </button>
+            ))}
+            {matches.slice(0, historyLimit).map((c) => (
+              <button
+                key={c.id}
+                aria-current={c.id === convId ? true : undefined}
+                onClick={() => switchChat(c.id)}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-surface-2 aria-current:bg-brand/10"
+              >
+                <Icon name={c.origin ? "phone" : "message"} size={16} className="shrink-0 text-ink-3" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium">{c.title || "New chat"}</div>
+                  <div className="mt-0.5 truncate text-xs text-ink-3">
+                    {c.origin &&
+                      (c.origin.kind === "telegram" ? "Telegram" : "Discord") + " · " + c.origin.from + " · "}
+                    {relativeTime(c.updatedAt)}
                   </div>
-                </button>
-              ))}
+                </div>
+                {chatDrafts(owner)?.has(c.id) && <span className="text-xs text-brand">Draft</span>}
+                {c.id === convId && <Icon name="check" className="shrink-0 text-brand" size={16} />}
+              </button>
+            ))}
+            {matches.length > historyLimit && (
+              <Button className="w-full" variant="ghost" onClick={() => setHistoryLimit((n) => n + 40)}>
+                Show more chats
+              </Button>
+            )}
+            {!matches.length && !unsent.length && (
+              <div role="status" className="py-8 text-center text-sm text-ink-3">
+                {query ? (
+                  <>
+                    <p>No chats found</p>
+                    <Button
+                      variant="ghost"
+                      className="mt-1 text-brand"
+                      onClick={() => {
+                        setHistoryQuery("");
+                        searchRef.current?.focus();
+                      }}
+                    >
+                      Clear search
+                    </Button>
+                  </>
+                ) : (
+                  "Your conversations will appear here."
+                )}
+              </div>
+            )}
           </div>
-          <Button variant="ghost" className="m-3" onClick={() => setHistoryOpen(false)}>
-            Close history
-          </Button>
-        </div>
+        </Modal>
       )}
 
       {/* Thread */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center justify-between px-5 py-2">
-          <Button variant="ghost" icon="clock" aria-expanded={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}>
+        <div className="flex items-center justify-between gap-2 px-2 py-2 sm:px-5">
+          <Button
+            variant="ghost"
+            icon="clock"
+            aria-haspopup="dialog"
+            aria-expanded={historyOpen}
+            className="h-9 px-3"
+            onClick={() => {
+              setHistoryQuery("");
+              setHistoryLimit(40);
+              setHistoryOpen(true);
+            }}
+          >
             History
           </Button>
-          <Button variant="ghost" icon="plus" onClick={() => switchChat("")}>
+          {conv?.origin && (
+            <span className="truncate text-xs text-ink-3">
+              {conv.origin.kind === "telegram" ? "Telegram" : "Discord"} · {conv.origin.from}
+            </span>
+          )}
+          <Button variant="outline" icon="plus" className="h-9 px-3" onClick={() => switchChat("")}>
             New chat
           </Button>
         </div>
@@ -301,14 +386,17 @@ export function Chat(
           role="log"
           aria-live="polite"
           aria-label={`Conversation with ${title}`}
-          className={clsx("min-h-0 flex-1 overflow-y-auto px-6 pt-6", messages.length > 0 ? "pb-8" : "pb-6")}
+          className={clsx(
+            "min-h-0 flex-1 overflow-y-auto px-4 sm:px-6",
+            messages.length > 0 ? "pt-4 pb-8" : "flex flex-col py-4",
+          )}
         >
           {messages.length === 0 ? (
-            <div className="mx-auto mt-5 flex max-w-md flex-col items-center text-center">
+            <div className="mx-auto my-auto flex w-full max-w-sm flex-col items-center text-center">
               <div className="flex justify-center">
-                {gap ? <BotStack agents={gap.agents} size={58} max={3} /> : <BotFace name={title} size={92} />}
+                {gap ? <BotStack agents={gap.agents} size={58} max={3} /> : <BotFace name={title} size={76} />}
               </div>
-              <h3 className="mt-4 text-2xl font-semibold tracking-tight">{title}</h3>
+              <h3 className="mt-3 text-2xl font-semibold tracking-tight">{title}</h3>
               {gap ? (
                 <p className="mt-3 text-sm text-ink-2">
                   {agent
@@ -318,24 +406,24 @@ export function Chat(
               ) : (
                 <p className="mt-0.5 text-[13px] text-ink-3">{agent?.role}</p>
               )}
-              {conv?.origin && (
-                <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-ink-3">
-                  <Icon name="phone" size={12} /> {conv.origin.kind === "telegram" ? "Telegram" : "Discord"} ·{" "}
-                  {conv.origin.from}
-                </p>
-              )}
               {!nobody && (
-                <div className="mt-5 flex w-full flex-wrap justify-center gap-2">
+                <div className="mt-5 grid w-full gap-2">
                   {starterPrompts.map((prompt) => (
                     <button
                       key={prompt}
                       onClick={() => {
-                        setDraft(prompt);
+                        setDraft(draft.trim() ? draft.trimEnd() + "\n" + prompt : prompt);
                         taRef.current?.focus();
                       }}
-                      className="rounded-full border border-border bg-surface px-4 py-2 text-sm text-ink-2 transition-colors hover:border-border-strong hover:text-ink"
+                      className="group flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-4 py-3 text-left text-sm text-ink-2 transition-colors hover:border-brand/60 hover:bg-surface-2 hover:text-ink"
                     >
                       {prompt}
+                      <Icon
+                        aria-hidden
+                        name="arrowRight"
+                        size={15}
+                        className="shrink-0 text-ink-3 group-hover:text-brand"
+                      />
                     </button>
                   ))}
                 </div>
@@ -446,9 +534,9 @@ export function Chat(
           </div>
         )}
         {/* Composer */}
-        <div className="px-6 pb-4">
+        <div className="px-3 pb-3 sm:px-6 sm:pb-4">
           <div className="relative mx-auto max-w-3xl">
-            <div className="relative flex items-end gap-2 rounded-2xl border border-border bg-surface p-2 transition-colors focus-within:border-border-strong">
+            <div className="relative flex items-end gap-2 rounded-2xl border border-border bg-surface p-2.5 shadow-sm transition-colors focus-within:border-brand/70 focus-within:ring-2 focus-within:ring-brand/10">
               {!restricted && (
                 <button
                   type="button"
@@ -481,11 +569,7 @@ export function Chat(
                 }
                 disabled={nobody}
                 className="max-h-40 min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-[15px] outline-none placeholder:text-ink-3"
-                onChange={(e) => {
-                  setDraft(e.target.value);
-                  e.target.style.height = "auto";
-                  e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`;
-                }}
+                onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
@@ -514,7 +598,27 @@ export function Chat(
                 </button>
               )}
             </div>
-            {runningElsewhere && <p role="status">Finish or stop the running reply in your other chat first.</p>}
+            {runningElsewhere && (
+              <p role="status" className="mt-2 text-sm text-ink-2">
+                Finish or stop the running reply in your other chat first.
+              </p>
+            )}
+            {!nobody && !needsConnection && !runningElsewhere && (
+              <div className="mt-2 flex items-center justify-between gap-2 px-1 text-xs text-ink-3">
+                <span className="truncate">
+                  {runtime === "library"
+                    ? modelName
+                    : runtime === "codex"
+                      ? "ChatGPT"
+                      : runtime === "api"
+                        ? "Claude API"
+                        : "Claude Code"}
+                </span>
+                <span className="shrink-0">
+                  {streaming ? "Enter to steer · /btw to ask later" : "Enter to send · Shift + Enter for a new line"}
+                </span>
+              </div>
+            )}
             {saved && (
               <p role="status" className="mt-2 px-1 text-xs text-success">
                 {saved}

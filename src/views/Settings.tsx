@@ -1,8 +1,10 @@
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { Icon } from "@/components/Icon";
 import { Tabs } from "@/components/ui";
 import { useSettings } from "@/stores/settings";
 import { PageBody, PageHeader } from "@/components/Shell";
 import { isDesktop } from "@/lib/platform";
+import { ModelsSection } from "./settings/ModelsSection";
 import { ApiSection } from "./settings/ApiSection";
 import { RuntimeSection } from "./settings/RuntimeSection";
 import { RemoteSection } from "./settings/RemoteSection";
@@ -25,17 +27,45 @@ export function SettingsView() {
   const tab = TABS.find((t) => t.id === params.get("tab"))?.id ?? "connection";
   const setTab = (tab: string) => setParams({ tab }, { replace: true });
   const runtime = useSettings((s) => s.runtime);
+  if (params.get("tab") === "models")
+    return (
+      <div>
+        <PageHeader
+          title="Models & tools"
+          back={{ to: "/", label: "Home" }}
+          actions={
+            <Link to="/settings" className="btn-outline">
+              <Icon name="plug" size={16} />
+              Connection
+            </Link>
+          }
+        />
+        <PageBody className="space-y-5">
+          <ModelsSection />
+        </PageBody>
+      </div>
+    );
   return (
     <div>
       <PageHeader
         title="Settings"
-        subtitle="Choose how Forge connects and make it feel like yours."
+        back={{ to: "/", label: "Home" }}
         actions={isDesktop() ? <UpdateCheck /> : undefined}
       />
       <PageBody className="max-w-3xl space-y-5">
         <Tabs tabs={TABS} value={tab} onChange={setTab} className="flex-wrap gap-y-2 border-b border-border pb-1" />
         {tab === "connection" && (
           <>
+            <Link to="/settings?tab=models" className="card flex items-center gap-3 p-4 hover:border-brand/60">
+              <Icon name="layers" className="shrink-0 text-brand" size={22} />
+              <div className="min-w-0 flex-1">
+                <h2 className="font-semibold">Models &amp; tools</h2>
+                <p className="text-[13px] text-ink-3">
+                  Choose local or cloud AI, generate images and videos, or set up voice.
+                </p>
+              </div>
+              <Icon name="chevron" size={16} />
+            </Link>
             <RuntimeSection />
             {runtime === "api" && <ApiSection />}
             <details className="rounded-xl border border-border p-4">

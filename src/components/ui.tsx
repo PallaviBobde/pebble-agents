@@ -303,11 +303,25 @@ export function Tabs<T extends string>({
 }) {
   return (
     <div role="tablist" className={clsx("flex gap-0.5 overflow-x-auto", className)}>
-      {tabs.map((t) => (
+      {tabs.map((t, index) => (
         <button
           key={t.id}
           role="tab"
           aria-selected={value === t.id}
+          tabIndex={value === t.id ? 0 : -1}
+          onKeyDown={(event) => {
+            const count = tabs.length;
+            const next = {
+              Home: 0,
+              End: count - 1,
+              ArrowRight: (index + 1) % count,
+              ArrowLeft: (index + count - 1) % count,
+            }[event.key];
+            if (next === undefined) return;
+            event.preventDefault();
+            (event.currentTarget.parentElement?.children[next] as HTMLButtonElement)?.focus();
+            onChange(tabs[next].id);
+          }}
           onClick={() => onChange(t.id)}
           className={clsx(
             "relative flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 text-[13px] transition-colors",

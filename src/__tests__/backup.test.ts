@@ -13,7 +13,7 @@ describe("backup export/restore", () => {
     localStorage.setItem("forge.gaps", '{"state":{"gaps":[]}}');
     localStorage.setItem(
       "forge.settings",
-      settings({ apiKey: "sk-ant-should-not-leak", ccToken: "cc-should-not-leak" }),
+      settings({ apiKey: "sk-ant-should-not-leak", ccToken: "cc-should-not-leak", provider: { key: "cloud-secret" } }),
     );
 
     const data = collectBackup();
@@ -21,6 +21,7 @@ describe("backup export/restore", () => {
     expect(data).toHaveProperty("forge.gaps");
     expect(JSON.stringify(data)).not.toContain("sk-ant-should-not-leak");
     expect(JSON.stringify(data)).not.toContain("cc-should-not-leak");
+    expect(JSON.stringify(data)).not.toContain("cloud-secret");
     // Everything else in settings still travels.
     expect(JSON.parse(data["forge.settings"]).state.theme).toBe("dusk");
   });

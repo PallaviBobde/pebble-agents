@@ -6,6 +6,7 @@ import { searchFilesTool } from "@/lib/tools/files";
 import { approve, setApprover } from "@/lib/approval";
 import { useChannelRuntime, channelKey } from "@/stores/channelRuntime";
 import { useGaps } from "@/stores/gaps";
+import { useRuns } from "@/stores/runs";
 import { useSettings } from "@/stores/settings";
 import { useConversations } from "@/stores/conversations";
 
@@ -61,6 +62,12 @@ beforeAll(async () => {
         sent.push(String(args.text));
         return String(sent.length);
       }
+      if (cmd === "screen_capture") return { path: "/tmp/shot.jpg" };
+      if (cmd === "local_model" && args.op === "list") return { models: [{ id: "qwen2.5-coder:3b", installed: true }] };
+      if (cmd === "local_model" && args.op === "chat")
+        return { message: { content: "Code reviewed" }, eval_count: 3, prompt_eval_count: 100, done_reason: "stop" };
+      if (cmd === "channel_fetch_file")
+        return args.fileRef === "code" ? "Debug this Python function" : "Open Calculator";
       if (cmd === "approval_token") return "one-use";
       if (cmd === "shell_exec") return { stdout: "ok", stderr: "", code: 0 };
       if (cmd === "plugin:fs|read_dir")
@@ -215,4 +222,70 @@ it("honors an identical denial until the next turn without reusing an approval",
     await msg("approve " + runtime().approvals[0].id);
     expect(await pending).toBe("ok");
   }
+});
+
+it("stops a live screen sequence before another frame leaves the Mac", async () => {
+  vi.useFakeTimers();
+  try {
+    const before = match("discord_send_file").length;
+    await msg("/live");
+    await vi.advanceTimersByTimeAsync(50);
+    expect(match("discord_send_file")).toHaveLength(before + 1);
+    await msg("/stop");
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(match("discord_send_file")).toHaveLength(before + 1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+it("requires fresh voice confirmation and never executes a denied transcript", async () => {
+  useSettings.setState({ voiceKey: "test" });
+  const before = match("codex_cli_run").length;
+  await handleInbound({
+    text: "",
+    sender_id: "alice",
+    channel_id: key,
+    chat_id: "room",
+    from: "alice",
+    kind: "message",
+    mentioned: true,
+    files: [{ name: "voice.ogg", voice: true, file_ref: "audio" }],
+  });
+  await vi.waitFor(() => expect(runtime().approvals).toHaveLength(1));
+  expect(sent[sent.length - 1]).toContain("Open Calculator");
+  const id = runtime().approvals[0].id;
+  await msg("trust " + id);
+  expect(runtime().approvals).toHaveLength(1);
+  await msg("deny " + id);
+  await vi.waitFor(() => expect(runtime().busy[key + ":room"]).toBeFalsy());
+  expect(match("codex_cli_run")).toHaveLength(before);
+});
+
+it("routes the confirmed transcript to the installed coder and records the actual model", async () => {
+  useSettings.setState({
+    voiceKey: "fixture",
+    runtime: "library",
+    provider: { kind: "local", model: "llama3.2:1b" },
+    autoRoute: true,
+    checkedModels: { "qwen2.5-coder:3b": true },
+  });
+  await handleInbound({
+    text: "",
+    sender_id: "alice",
+    channel_id: key,
+    chat_id: "room",
+    from: "alice",
+    kind: "message",
+    mentioned: true,
+    files: [{ name: "voice.ogg", voice: true, file_ref: "code" }],
+  });
+  await vi.waitFor(() => expect(runtime().approvals).toHaveLength(1));
+  await msg("approve " + runtime().approvals[0].id);
+  await vi.waitFor(() => expect(sent).toContain("Code reviewed"));
+  expect(useRuns.getState().runs[0]).toMatchObject({
+    model: "qwen2.5-coder:3b",
+    status: "success",
+    trigger: "channel",
+  });
+  expect(match("local_model").find((c) => c.op === "chat")?.model).toBe("qwen2.5-coder:3b");
 });

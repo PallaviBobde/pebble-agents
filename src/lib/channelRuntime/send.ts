@@ -13,7 +13,7 @@ export interface InboundMessage {
   text: string;
   kind: "message" | "callback";
   mentioned?: boolean;
-  files: { file_ref: string; name: string }[];
+  files: { file_ref: string; name: string; voice?: boolean }[];
 }
 
 export const rt = () => useChannelRuntime.getState();

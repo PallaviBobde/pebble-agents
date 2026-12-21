@@ -38,7 +38,7 @@ export function SetupGuide({ kind }: { kind: ChannelKind }) {
             </Step>
             <Step n={5}>
               Turn on <strong className="text-ink">Remote control</strong> if this agent should be able to act on this
-              Mac. Every action asks your phone first.
+              Mac. Screen requests share images directly in the chat.
             </Step>
           </>
         ) : (
@@ -47,12 +47,12 @@ export function SetupGuide({ kind }: { kind: ChannelKind }) {
               At <strong className="text-ink">discord.com/developers/applications</strong> create an application.
             </Step>
             <Step n={2}>
-              In <strong className="text-ink">Bot</strong>: Reset Token and copy it, and enable{" "}
+              Under <strong className="text-ink">Bot</strong>, copy your bot token and enable{" "}
               <strong className="text-ink">Message Content Intent</strong>.
             </Step>
             <Step n={3}>
-              In <strong className="text-ink">OAuth2 → URL Generator</strong> tick <em>bot</em> with{" "}
-              <em>View Channels</em>, <em>Send Messages</em>, <em>Attach Files</em>, <em>Read Message History</em>; open
+              In <strong className="text-ink">OAuth2 → URL Generator</strong> select <em>bot</em> with{" "}
+              <em>View Channels</em>, <em>Send Messages</em>, <em>Attach Files</em>, <em>Read Message History</em>. Open
               the URL to invite it.
             </Step>
             <Step n={4}>
@@ -60,7 +60,7 @@ export function SetupGuide({ kind }: { kind: ChannelKind }) {
               <strong className="text-ink">Copy Channel ID</strong>.
             </Step>
             <Step n={5}>
-              Paste both here, <strong className="text-ink">Connect &amp; start</strong>, then pair: post the{" "}
+              Paste both here, <strong className="text-ink">Connect &amp; start</strong>, then post the{" "}
               <code className="font-mono">/pair</code> code in that channel. Turn on Remote control to approve actions
               here. Reply with <code>approve ID</code> or <code>deny ID</code> using the ID in the request.
             </Step>

@@ -38,7 +38,7 @@ export function ConfigTab({ agent }: { agent: Agent }) {
             <summary className="cursor-pointer text-sm text-ink-2">Advanced model settings</summary>
             <div className="mt-4 space-y-4">
               <div className="grid grid-cols-2 gap-4">
-                <Field label="Model">
+                <Field label="Claude model">
                   <select
                     className="input"
                     value={agent.model}
@@ -67,6 +67,7 @@ export function ConfigTab({ agent }: { agent: Agent }) {
                     <option value="default">Workspace default</option>
                     <option value="api">Claude API (BYOK)</option>
                     <option value="claude-code">Claude Code (subscription)</option>
+                    <option value="library">Model library</option>
                     <option value="codex">Codex CLI (ChatGPT)</option>
                   </select>
                 </Field>

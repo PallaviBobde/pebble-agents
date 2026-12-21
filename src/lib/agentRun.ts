@@ -9,6 +9,7 @@
  * own tools and session memory).
  */
 
+import { completeModel, routeModel } from "./modelLibrary";
 import { nanoid } from "nanoid";
 import type { Agent, ChatMessage } from "@/types/domain";
 import { costFor, streamMessage } from "./claude";
@@ -83,6 +84,7 @@ export interface AgentTurnOpts {
 }
 
 export interface AgentTurnResult {
+  servedModel?: string;
   text: string;
   inputTokens: number;
   outputTokens: number;
@@ -180,7 +182,9 @@ export async function runAgentTurn(
   ].join("");
 
   opts.signal?.throwIfAborted();
-  if (runtime !== "api") return runCli(runtime, agent, history, opts, ctx, system, userText, extra);
+  if (runtime !== "api" && runtime !== "library")
+    return runCli(runtime, agent, history, opts, ctx, system, userText, extra);
+  const provider = runtime === "library" ? await routeModel(settings.provider, userText) : undefined;
   const { defs, executors } = buildTools(agent);
   for (const t of extra) {
     if (defs.some((d) => d.name === t.def.name)) throw new Error("Duplicate tool name.");
@@ -189,16 +193,23 @@ export async function runAgentTurn(
   }
   const conversation = opts.conversationId;
   const turnId = nanoid();
-  const messages = apiHistory(history, agent.id, conversation);
+  const messages = apiHistory(
+    history,
+    agent.id,
+    conversation,
+    runtime === "library" && provider?.kind === "local" ? 1600 : undefined,
+  );
   const messagesAtStart = messages.length;
   const result = await runLoop(
     messages,
     {
       complete: (messages, container) =>
-        streamMessage(
-          { apiKey: settings.apiKey, model, system, messages, temperature, maxTokens, tools: defs, container },
-          { signal: opts.signal, onText: opts.onText },
-        ),
+        runtime === "library"
+          ? completeModel(provider, system, messages, defs, opts.signal, opts.onText)
+          : streamMessage(
+              { apiKey: settings.apiKey, model, system, messages, temperature, maxTokens, tools: defs, container },
+              { signal: opts.signal, onText: opts.onText },
+            ),
       record: async (request, offset) =>
         conversation
           ? recordRequest(conversation, turnId, request, Math.max(offset, messagesAtStart), true)
@@ -226,7 +237,19 @@ export async function runAgentTurn(
     turn,
     opts,
   );
-  return { ...result, costUsd: costFor(model, result.inputTokens, result.outputTokens, settings.priceOverrides) };
+  return {
+    ...result,
+    ...(provider ? { servedModel: provider.model } : {}),
+    costUsd:
+      runtime === "library" && provider?.kind === "local"
+        ? 0
+        : costFor(
+            runtime === "library" ? (provider?.model ?? "") : model,
+            result.inputTokens,
+            result.outputTokens,
+            settings.priceOverrides,
+          ),
+  };
 }
 
 /** Headless single-shot run (channels, schedules): a fresh conversation. */
