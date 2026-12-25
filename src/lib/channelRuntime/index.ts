@@ -12,16 +12,16 @@
  *  - this file    — starting, stopping and resuming bots
  */
 import type { Agent, Channel } from "@/types/domain";
-import { invoke, isDesktop } from "../platform";
-import { setApprovalRecipient, setRemoteApprover, type ChannelRef } from "../approval";
-import { errorMessage } from "../runError";
+import { invoke, isDesktop } from "@/lib/platform";
+import { setPhoneApprover, type ChannelRef } from "@/lib/security/approval";
+import { errorMessage } from "@/lib/shared/runError";
 import { useGaps } from "@/stores/gaps";
 import { useSettings } from "@/stores/settings";
 import { channelKey } from "@/stores/channelRuntime";
 import { remoteApprove, revokeChannel } from "./approvals";
 import { handleInbound } from "./inbound";
-import { hostChannels, quiet, rt, type Host, type InboundMessage } from "./send";
-import { logger } from "../log";
+import { hostChannels, quiet, rt, sendText, type Host, type InboundMessage } from "./send";
+import { logger } from "@/lib/platform/log";
 
 export { sendText, discordSend, isPack, hostChannels, type Host, type InboundMessage } from "./send";
 export { remoteApprove, revokeChannel, answerApproval, TRUST_MS, REMOTE_APPROVAL_TIMEOUT_MS } from "./approvals";
@@ -42,15 +42,18 @@ export async function initChannelListener(): Promise<void> {
 }
 
 async function installListener() {
-  setRemoteApprover(remoteApprove);
-  setApprovalRecipient((agentId) => {
-    const found = useGaps.getState().findAgent(agentId);
-    return (
-      found &&
-      pairedChannel([found.agent, found.gap], (c) =>
-        c.owners?.find((owner) => `${owner.id}:${owner.chatId}` === c.config?.desktopApprovalRecipient),
-      )
-    );
+  setPhoneApprover({
+    ask: remoteApprove,
+    tell: sendText,
+    recipientFor: (agentId) => {
+      const found = useGaps.getState().findAgent(agentId);
+      return (
+        found &&
+        pairedChannel([found.agent, found.gap], (c) =>
+          c.owners?.find((owner) => `${owner.id}:${owner.chatId}` === c.config?.desktopApprovalRecipient),
+        )
+      );
+    },
   });
   const { listen } = await import("@tauri-apps/api/event");
   await listen<InboundMessage>("channel://message", (e) => {

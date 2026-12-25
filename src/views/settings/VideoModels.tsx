@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button, Card, CardHeader, Field, Badge } from "@/components/ui";
-import { saveVideo } from "@/lib/saveFile";
-import { freeBase } from "@/lib/modelLibrary";
+import { saveVideo } from "@/lib/platform/saveFile";
+import { freeBase } from "@/lib/models/library";
 
 export function VideoModels() {
   const [model, setModel] = useState("bytedance/seedance-2.0");

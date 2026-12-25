@@ -14,7 +14,7 @@ describe("app onboarding → workspace (end to end)", () => {
 
     expect(screen.getByText(/Welcome to Forge/i)).toBeInTheDocument();
     await user.type(screen.getByPlaceholderText("Ada"), "Grace");
-    await user.click(screen.getByRole("button", { name: /Explore assistants/i }));
+    await user.click(screen.getByRole("button", { name: /Meet the team/i }));
 
     // We are now in the workspace.
     expect(await screen.findByRole("heading", { name: /Hi, Grace/ })).toBeInTheDocument();

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Buddy } from "./BotFace";
 import { Button, Modal } from "./ui";
-import { setApprover, type ApprovalResult } from "@/lib/approval";
+import { setApprover, type ApprovalResult, type ConfirmOptions } from "@/lib/security/approval";
 import { DialogContext, type DialogApi } from "@/hooks/useDialog";
 
 /**
@@ -11,23 +12,6 @@ import { DialogContext, type DialogApi } from "@/hooks/useDialog";
  * destructive guard would silently block. These use the app's own Modal
  * instead, so they behave identically on desktop and web.
  */
-
-export interface ConfirmOptions {
-  title: string;
-  /** Body copy. Spell out what is lost — these guard destructive actions. */
-  body?: string;
-  confirmLabel?: string;
-  cancelLabel?: string;
-  /** Styles the confirm button as destructive. Defaults to true. */
-  danger?: boolean;
-  /**
-   * Auto-deny after this long with no answer. Set for agent approvals, which
-   * can fire on an unattended machine; plain UI confirms leave it unset and
-   * wait indefinitely.
-   */
-  timeoutMs?: number;
-  signal?: AbortSignal;
-}
 
 type Pending =
   | { kind: "confirm"; opts: ConfirmOptions; resolve: (result: ApprovalResult) => void }
@@ -73,9 +57,9 @@ export function DialogProvider({ children }: { children: ReactNode }) {
    * than claim the user refused.
    */
   useEffect(() => {
-    if (pending?.kind !== "confirm" || !pending.opts.timeoutMs) return;
-    const timer = setTimeout(() => close("timeout"), pending.opts.timeoutMs);
-    const signal = pending.opts.signal;
+    if (pending?.kind !== "confirm") return;
+    const { timeoutMs, signal } = pending.opts;
+    const timer = timeoutMs ? setTimeout(() => close("timeout"), timeoutMs) : undefined;
     const cancel = () => close("denied");
     if (signal?.aborted) cancel();
     else signal?.addEventListener("abort", cancel, { once: true });
@@ -101,7 +85,18 @@ export function DialogProvider({ children }: { children: ReactNode }) {
       >
         {pending?.kind === "confirm" ? (
           <>
-            {pending.opts.body && <p className="text-sm text-ink-2">{pending.opts.body}</p>}
+            {pending.opts.from && (
+              <div className="mb-3 flex items-center gap-3">
+                <Buddy name={pending.opts.from} mood="ask" className="-my-2 h-28 w-24 shrink-0" />
+                <p className="bubble bubble-ask">{pending.opts.from}: “Can I go ahead?”</p>
+              </div>
+            )}
+            {pending.opts.body && (
+              // An approval shows the exact command or file text: keep its lines, and scroll rather than push the buttons away.
+              <p className="max-h-[50vh] overflow-y-auto whitespace-pre-wrap break-words text-sm text-ink-2">
+                {pending.opts.body}
+              </p>
+            )}
             <div className="mt-6 flex justify-end gap-2">
               <Button onClick={() => close("denied")}>{pending.opts.cancelLabel ?? "Cancel"}</Button>
               <Button

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { Gap } from "@/types/domain";
 import { handleInbound, ownerChannelRef, remoteApprove, startPairing, type InboundMessage } from "@/lib/channelRuntime";
 import { chatKeyOf } from "@/lib/channelRuntime/send";
-import { exportGap, parseGapFile } from "@/lib/gapfile";
+import { exportGap, parseGapFile } from "@/lib/packs/gapfile";
 import { useChannelRuntime, channelKey } from "@/stores/channelRuntime";
 import { useGaps } from "@/stores/gaps";
 import { useConversations } from "@/stores/conversations";
@@ -20,7 +20,7 @@ const runTurn = vi.hoisted(() =>
     costUsd: 0,
   })),
 );
-vi.mock("@/lib/conversationTurn", () => ({ runConversationTurn: runTurn }));
+vi.mock("@/lib/engine/conversationTurn", () => ({ runConversationTurn: runTurn }));
 
 const OWNER = "u1";
 const CHAT = "100";

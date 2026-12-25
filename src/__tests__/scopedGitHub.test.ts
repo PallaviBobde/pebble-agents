@@ -5,10 +5,10 @@ import { useGaps } from "@/stores/gaps";
 import { useSettings } from "@/stores/settings";
 import { useGitHubPermissions, GITHUB_PERMISSION_STORAGE } from "@/stores/githubPermissions";
 import { buildCliBridgeTools, buildTools, runTool } from "@/lib/tools";
-import { setApprover } from "@/lib/approval";
-import { runAgentHeadless, runAgentTurn } from "@/lib/agentRun";
-import { collectBackup, validateBackup } from "@/lib/backup";
-import { teamFor } from "@/lib/pack";
+import { setApprover } from "@/lib/security/approval";
+import { runAgentHeadless, runAgentTurn } from "@/lib/engine/agentRun";
+import { collectBackup, validateBackup } from "@/lib/packs/backup";
+import { teamFor } from "@/lib/engine/packTurn";
 import type { Agent } from "@/types/domain";
 
 const httpFetch = vi.hoisted(() => vi.fn());

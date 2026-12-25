@@ -3,7 +3,7 @@ import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
 import { handleInbound, initChannelListener } from "@/lib/channelRuntime";
 import { searchFilesTool } from "@/lib/tools/files";
-import { approve, setApprover } from "@/lib/approval";
+import { approve, setApprover } from "@/lib/security/approval";
 import { useChannelRuntime, channelKey } from "@/stores/channelRuntime";
 import { useGaps } from "@/stores/gaps";
 import { useRuns } from "@/stores/runs";

@@ -1,8 +1,8 @@
 import { type ReactNode, type ButtonHTMLAttributes, useEffect, useId, useRef } from "react";
 import clsx from "clsx";
-import { tintFor } from "@/lib/format";
+import { tintFor } from "@/lib/shared/format";
 import { Icon } from "./Icon";
-import { initials } from "@/lib/format";
+import { initials } from "@/lib/shared/format";
 
 /* --------------------------------- Button ------------------------------- */
 type Variant = "primary" | "ghost" | "outline" | "danger";

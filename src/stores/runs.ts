@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { deferredStorage } from "@/lib/persistStorage";
+import { deferredStorage } from "@/lib/platform/persistStorage";
 import { nanoid } from "nanoid";
 import type { Run } from "@/types/domain";
 

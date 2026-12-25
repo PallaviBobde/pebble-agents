@@ -1,18 +1,18 @@
 import { useState } from "react";
 import clsx from "clsx";
-import { PageBody, PageHeader } from "@/components/Shell";
+import { PageBody, PageHeader } from "@/components/Page";
 import { Button, Card, Badge, EmptyState } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { useRoutines } from "@/stores/routines";
 import { useGaps } from "@/stores/gaps";
-import { runRoutineNow } from "@/lib/scheduler";
-import { describeSchedule } from "@/lib/routineSchedule";
+import { runRoutineNow } from "@/lib/routines/scheduler";
+import { describeSchedule } from "@/lib/routines/describe";
 import RoutineDialog from "@/components/RoutineDialog";
 import { Link } from "react-router-dom";
-import { relativeTime } from "@/lib/format";
+import { relativeTime } from "@/lib/shared/format";
 import type { Routine } from "@/types/domain";
 import { useDialog } from "@/hooks/useDialog";
-import { recoveryMessage } from "@/lib/runError";
+import { recoveryMessage } from "@/lib/shared/runError";
 
 export function SchedulesView() {
   const { confirm } = useDialog();

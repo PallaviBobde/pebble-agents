@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { classifyError, ERROR_LABELS } from "@/lib/runError";
-import { TimeoutError } from "@/lib/claude";
-import { InvalidPayload } from "@/lib/validate";
+import { classifyError, ERROR_LABELS } from "@/lib/shared/runError";
+import { TimeoutError } from "@/lib/models/claude";
+import { InvalidPayload } from "@/lib/shared/validate";
 
 /** "12 failures" is not actionable; "9 rate limits, 3 timeouts" is. */
 describe("failure classification", () => {

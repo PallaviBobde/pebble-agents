@@ -2,7 +2,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Icon } from "@/components/Icon";
 import { Tabs } from "@/components/ui";
 import { useSettings } from "@/stores/settings";
-import { PageBody, PageHeader } from "@/components/Shell";
+import { PageBody, PageHeader } from "@/components/Page";
 import { isDesktop } from "@/lib/platform";
 import { ModelsSection } from "./settings/ModelsSection";
 import { ApiSection } from "./settings/ApiSection";

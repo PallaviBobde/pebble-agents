@@ -3,17 +3,17 @@
  * removing a command touches nothing else (update HELP to match).
  */
 import type { Channel } from "@/types/domain";
-import type { ChannelRef } from "../approval";
-import { invoke } from "../platform";
-import { errorMessage } from "../runError";
-import { sendImageToChannel } from "../tools";
+import type { ChannelRef } from "@/lib/security/approval";
+import { invoke } from "@/lib/platform";
+import { errorMessage } from "@/lib/shared/runError";
+import { sendImageToChannel } from "@/lib/tools";
 import { useConversations } from "@/stores/conversations";
 import { useSettings } from "@/stores/settings";
 import { settleWhere, trustKey, pendingActions } from "./approvals";
 import { removeOwner } from "./pairing";
 import { abortChat, stillPaired } from "./runs";
 import { chatKeyOf, isPack, quiet, rt, sendText, type Host, type InboundMessage } from "./send";
-import { isRestricted, runtimeFor } from "../agentPermissions";
+import { isRestricted, runtimeFor } from "@/lib/security/agentPermissions";
 
 export const HELP = [
   "Just message me what you need — I'll do it and report back.",

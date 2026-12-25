@@ -1,10 +1,10 @@
 /** Turning an owner's message into a conversation turn, one task per chat. */
-import type { ChannelRef } from "../approval";
-import { invoke } from "../platform";
-import { errorMessage } from "../runError";
-import { runConversationTurn } from "../conversationTurn";
-import { pickAgent, runPackTurn } from "../pack";
-import { isRestricted } from "../agentPermissions";
+import type { ChannelRef } from "@/lib/security/approval";
+import { invoke } from "@/lib/platform";
+import { errorMessage } from "@/lib/shared/runError";
+import { runConversationTurn } from "@/lib/engine/conversationTurn";
+import { pickAgent, runPackTurn } from "@/lib/engine/packTurn";
+import { isRestricted } from "@/lib/security/agentPermissions";
 import { useConversations } from "@/stores/conversations";
 import { useGaps } from "@/stores/gaps";
 import { useSettings } from "@/stores/settings";

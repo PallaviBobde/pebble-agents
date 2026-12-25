@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import type { Agent, Skill } from "@/types/domain";
-import type { ApiMessage } from "@/lib/claude";
-import { pruneImages } from "@/lib/agentRun";
+import type { ApiMessage } from "@/lib/models/claude";
+import { pruneImages } from "@/lib/engine/loop";
 import { buildCliBridgeTools } from "@/lib/tools";
 import { useConversations } from "@/stores/conversations";
 import { resetStores } from "@/test/reset";

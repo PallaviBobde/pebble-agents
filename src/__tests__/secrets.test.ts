@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import type { Gap } from "@/types/domain";
-import { exportGap } from "@/lib/gapfile";
-import { applyBackup, collectBackup } from "@/lib/backup";
+import { exportGap } from "@/lib/packs/gapfile";
+import { applyBackup, collectBackup } from "@/lib/packs/backup";
 
 const SECRETS = ["123:BOT-TOKEN", "https://discord.com/api/webhooks/1/abc", "owner-42", "ghp_CONNECTOR"];
 

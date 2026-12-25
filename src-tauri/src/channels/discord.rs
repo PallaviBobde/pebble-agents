@@ -56,25 +56,18 @@ pub async fn discord_start(
 
     std::thread::spawn(move || {
         let agent = ureq_agent();
-        // Baseline: newest message id at start, so history isn't replayed.
-        let mut last_id: u64 = agent
-            .get(&format!(
-                "{}/channels/{discord_channel_id}/messages?limit=1",
-                discord_api()
-            ))
-            .set("Authorization", &auth)
-            .call()
-            .ok()
-            .and_then(|r| r.into_string().ok())
-            .and_then(|b| serde_json::from_str::<serde_json::Value>(&b).ok())
-            .and_then(|j| j.as_array().and_then(|a| a.first().cloned()))
-            .and_then(|m| m.get("id").and_then(|v| v.as_str()).and_then(|s| s.parse().ok()))
-            .unwrap_or(0);
+        // Unknown until the baseline request works. Guessing 0 after a failed
+        // one would replay, and re-run, the channel's old messages.
+        let mut baseline = newest_message(&agent, &auth, &discord_channel_id);
 
         // ponytail: REST polling every 3s, move to the Gateway websocket if
         // latency or rate limits ever matter.
         while stop.load(Ordering::Relaxed) {
             std::thread::sleep(Duration::from_secs(3));
+            let Some(last_id) = baseline.as_mut() else {
+                baseline = newest_message(&agent, &auth, &discord_channel_id);
+                continue;
+            };
             let url = format!(
                 "{}/channels/{discord_channel_id}/messages?after={last_id}&limit=50",
                 discord_api()
@@ -87,6 +80,10 @@ pub async fn discord_start(
                 continue;
             };
             let Some(messages) = json.as_array() else { continue };
+            // Stopped while the request was in flight: nothing more may run.
+            if !stop.load(Ordering::Relaxed) {
+                break;
+            }
 
             // Discord returns newest first; process oldest first.
             for msg in messages.iter().rev() {
@@ -95,9 +92,7 @@ pub async fn discord_start(
                     .and_then(|v| v.as_str())
                     .and_then(|s| s.parse::<u64>().ok())
                 {
-                    if id > last_id {
-                        last_id = id;
-                    }
+                    *last_id = id.max(*last_id);
                 }
                 if let Some(inbound) = discord_inbound(&channel_id, &discord_channel_id, &bot_id, msg) {
                     let _ = app.emit("channel://message", inbound);
@@ -107,6 +102,22 @@ pub async fn discord_start(
     });
 
     Ok(me)
+}
+
+/// Newest message id in the channel (0 when it is empty); `None` if unknown.
+fn newest_message(agent: &ureq::Agent, auth: &str, channel: &str) -> Option<u64> {
+    let body = agent
+        .get(&format!("{}/channels/{channel}/messages?limit=1", discord_api()))
+        .set("Authorization", auth)
+        .call()
+        .ok()?
+        .into_string()
+        .ok()?;
+    let json: serde_json::Value = serde_json::from_str(&body).ok()?;
+    match json.as_array()?.first() {
+        Some(message) => message["id"].as_str()?.parse().ok(),
+        None => Some(0),
+    }
 }
 
 fn discord_inbound(
@@ -195,7 +206,7 @@ pub async fn discord_send(webhook: String, text: String) -> Result<(), String> {
         for chunk in chunk_text(&text, DISCORD_CHUNK) {
             agent
                 .post(&webhook)
-                .send_json(ureq::json!({ "content": chunk }))
+                .send_json(ureq::json!({ "content": chunk, "allowed_mentions": { "parse": [] } }))
                 .map_err(|e| redact(e, &webhook))?;
         }
         Ok(())
@@ -288,6 +299,22 @@ mod tests {
         let seen = handle.join().unwrap();
         assert!(seen.starts_with("POST /channels/chan7/messages"), "got: {seen}");
         assert!(seen.contains("\"content\":\"hello\""), "got: {seen}");
+        std::env::remove_var("FORGE_DISCORD_API");
+    }
+
+    #[test]
+    fn a_failed_baseline_is_unknown_not_the_start_of_history() {
+        let _env = API_ENV.lock().unwrap_or_else(|e| e.into_inner());
+        for (status, body, want) in [
+            (500, "{}", None),
+            (200, "[]", Some(0)),
+            (200, r#"[{"id":"77"}]"#, Some(77)),
+        ] {
+            let (root, handle) = serve_once(status, body);
+            std::env::set_var("FORGE_DISCORD_API", &root);
+            assert_eq!(newest_message(&ureq_agent(), "Bot t", "c"), want);
+            handle.join().unwrap();
+        }
         std::env::remove_var("FORGE_DISCORD_API");
     }
 

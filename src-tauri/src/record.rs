@@ -47,16 +47,8 @@ CREATE TABLE IF NOT EXISTS pieces (
   PRIMARY KEY (conversation, id)
 );
 CREATE INDEX IF NOT EXISTS pieces_by_age ON pieces(conversation, written);
--- What was trimmed from a request and how: one row per step that shortened.
-CREATE TABLE IF NOT EXISTS trim_steps (
-  conversation  TEXT NOT NULL,
-  turn          INTEGER NOT NULL,
-  step          INTEGER NOT NULL,
-  before_tokens INTEGER NOT NULL,
-  after_tokens  INTEGER NOT NULL,
-  at            INTEGER NOT NULL,
-  PRIMARY KEY (conversation, turn, step)
-);
+-- Written by earlier versions and never read.
+DROP TABLE IF EXISTS trim_steps;
 ";
 
 /// The open connection, one per process.
@@ -171,28 +163,7 @@ pub fn clear(db: &RecordDb, conversation: &str) -> Result<(), String> {
     let tx = conn.transaction().map_err(|e| format!("can't clear the record: {e}"))?;
     tx.execute("DELETE FROM pieces WHERE conversation = ?1", params![conversation])
         .map_err(|e| format!("can't clear the record: {e}"))?;
-    tx.execute("DELETE FROM trim_steps WHERE conversation = ?1", params![conversation])
-        .map_err(|e| format!("can't clear the record: {e}"))?;
     tx.commit().map_err(|e| format!("can't clear the record: {e}"))?;
-    Ok(())
-}
-
-/// Record one step that shortened its history, so a run can say what it lost.
-pub fn note_trim(
-    db: &RecordDb,
-    conversation: &str,
-    turn: i64,
-    step: i64,
-    before_tokens: i64,
-    after_tokens: i64,
-) -> Result<(), String> {
-    let conn = db.conn();
-    conn.execute(
-        "INSERT OR REPLACE INTO trim_steps (conversation, turn, step, before_tokens, after_tokens, at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        params![conversation, turn, step, before_tokens, after_tokens, now()],
-    )
-    .map_err(|e| format!("can't record the trim: {e}"))?;
     Ok(())
 }
 
@@ -247,87 +218,13 @@ pub fn record_clear<R: tauri::Runtime>(app: tauri::AppHandle<R>, conversation: S
 fn clear_all(db: &RecordDb) -> Result<(), String> {
     let mut conn = db.conn();
     let tx = conn.transaction().map_err(|e| e.to_string())?;
-    tx.execute_batch("DELETE FROM pieces; DELETE FROM trim_steps;")
-        .map_err(|e| e.to_string())?;
+    tx.execute_batch("DELETE FROM pieces;").map_err(|e| e.to_string())?;
     tx.commit().map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 pub fn record_clear_all<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<(), String> {
     clear_all(db(&app)?)
-}
-
-/// Note a step whose history was shortened to fit its budget.
-#[tauri::command]
-pub fn record_trim<R: tauri::Runtime>(
-    app: tauri::AppHandle<R>,
-    conversation: String,
-    turn: i64,
-    step: i64,
-    before_tokens: i64,
-    after_tokens: i64,
-) -> Result<(), String> {
-    note_trim(db(&app)?, &conversation, turn, step, before_tokens, after_tokens)
-}
-
-#[cfg(test)]
-mod ipc_tests {
-    //! What IPC can and cannot prove here.
-    //!
-    //! The command bodies (`record_put`/`record_get`/`record_clear`/
-    //! `record_trim`) are driven directly, on the real app-data path. They are
-    //! generic over `tauri::Runtime`, so the same code production runs is what
-    //! these tests run.
-    //!
-    //! `generate_handler!` dispatch is *not* exercised: Tauri's mock runtime
-    //! resolves an empty ACL, which denies every command regardless of handler
-    //! registration, so a mock-runtime invoke would test the ACL, not the
-    //! command. Full-stack dispatch is covered by the desktop e2e run instead.
-    use super::*;
-
-    fn temp_root() -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("forge-ipc-{}-{}", std::process::id(), now()));
-        fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
-    #[test]
-    fn a_piece_written_through_the_command_reads_back_through_it() {
-        let db = RecordDb::open_at(&temp_root().join("r.sqlite3")).unwrap();
-        let conv = "ipc";
-
-        let id = put(&db, conv, "ipc/0/0", "user", "written through the command").unwrap();
-        assert!(id.starts_with("rec-"), "id shape: {id}");
-
-        let piece = get(&db, conv, &id).unwrap().expect("piece");
-        assert_eq!(piece.text, "written through the command");
-        assert_eq!(piece.kind, "user");
-
-        clear(&db, conv).unwrap();
-        assert!(get(&db, conv, &id).unwrap().is_none(), "a cleared record is gone");
-    }
-
-    #[test]
-    fn the_command_rejects_a_forged_id() {
-        let db = RecordDb::open_at(&temp_root().join("r.sqlite3")).unwrap();
-        assert!(get(&db, "c", "../../etc/passwd").is_err());
-        assert!(get(&db, "c", "rec-xyz").is_err(), "non-hex id refused");
-    }
-
-    #[test]
-    fn a_trim_note_round_trips_through_the_command() {
-        let db = RecordDb::open_at(&temp_root().join("r.sqlite3")).unwrap();
-        note_trim(&db, "c", 3, 2, 900, 400).unwrap();
-        let conn = db.conn();
-        let row: (i64, i64, i64, i64) = conn
-            .query_row(
-                "SELECT turn, step, before_tokens, after_tokens FROM trim_steps WHERE conversation = ?1",
-                params!["c"],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-            )
-            .unwrap();
-        assert_eq!(row, (3, 2, 900, 400));
-    }
 }
 
 #[cfg(test)]
@@ -361,20 +258,15 @@ mod tests {
     }
 
     #[test]
-    fn reset_clears_pieces_and_trim_notes_across_chats() {
+    fn reset_clears_every_chat() {
         let (path, db) = temp_db("reset");
         for chat in ["a", "b"] {
             put(&db, chat, "m", "user", "message").unwrap();
-            note_trim(&db, chat, 1, 1, 90, 10).unwrap();
         }
         clear_all(&db).unwrap();
         let count: i64 = db
             .conn()
-            .query_row(
-                "SELECT (SELECT COUNT(*) FROM pieces)+(SELECT COUNT(*) FROM trim_steps)",
-                [],
-                |row| row.get(0),
-            )
+            .query_row("SELECT COUNT(*) FROM pieces", [], |row| row.get(0))
             .unwrap();
         assert_eq!(count, 0);
         drop(db);
@@ -488,29 +380,5 @@ mod tests {
             assert_eq!(mode, 0o700, "record folder must not be world-readable");
         }
         let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn a_trim_is_recorded_once_per_step() {
-        let (path, db) = temp_db("trim");
-        note_trim(&db, "c", 0, 1, 40_000, 15_000).unwrap();
-        note_trim(&db, "c", 0, 1, 45_000, 15_000).unwrap();
-        let (before, after): (i64, i64) = db
-            .conn()
-            .query_row(
-                "SELECT before_tokens, after_tokens FROM trim_steps WHERE conversation = 'c'",
-                [],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
-            .unwrap();
-        assert_eq!((before, after), (45_000, 15_000), "the latest note for a step wins");
-        clear(&db, "c").unwrap();
-        let left: i64 = db
-            .conn()
-            .query_row("SELECT COUNT(*) FROM trim_steps", [], |r| r.get(0))
-            .unwrap();
-        assert_eq!(left, 0, "clearing a conversation clears its trims");
-        drop(db);
-        let _ = fs::remove_file(&path);
     }
 }

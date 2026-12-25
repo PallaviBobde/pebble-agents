@@ -22,10 +22,10 @@ export default defineConfig({
       // jsdom suite deliberately does not drive. Gate the logic that decides
       // what an agent is shown and what it may spend.
       include: [
-        "src/lib/compress.ts",
-        "src/lib/steer.ts",
-        "src/lib/record.ts",
-        "src/lib/recordLink.ts",
+        "src/lib/history/compress.ts",
+        "src/lib/engine/steer.ts",
+        "src/lib/history/record.ts",
+        "src/lib/history/recordLink.ts",
       ],
       thresholds: { statements: 85, branches: 75, functions: 95, lines: 85 },
     },

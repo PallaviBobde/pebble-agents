@@ -9,26 +9,26 @@
 //! The bridge is fully in-built: no enrollment, no cloud, no separate download
 //! — just the `claude` binary already on the machine.
 //!
-//!  - env.rs    — locating the CLI and its login-shell environment
 //!  - run.rs    — spawning one turn, its watchdog and cleanup
+//!  - codex.rs  — the same for one Codex turn
 //!  - stream.rs — folding the CLI's stream-json lines into events
 
 pub mod codex;
-mod env;
 pub mod run;
 mod stream;
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
+use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use tauri::{Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
-pub use env::apply_shell_env;
-use env::find_claude;
+use crate::bridge::BridgeState;
+use crate::env::{apply_shell_env, find_claude};
+use crate::process::stop_child;
 
 #[derive(Default)]
 pub struct ClaudeCodeState {
@@ -42,8 +42,27 @@ pub struct ClaudeCodeInfo {
     pub path: String,
 }
 
+/// Run ids name temp files and folders, so only the shape Forge makes is accepted.
+fn check_run_id(id: &str) -> Result<(), String> {
+    if id.len() == 10
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+    {
+        return Ok(());
+    }
+    Err("Invalid conversation run ID.".into())
+}
+
+/// Off the main thread: it starts a login shell and the CLI, which can take seconds.
 #[tauri::command]
-pub fn claude_code_detect() -> ClaudeCodeInfo {
+pub async fn claude_code_detect() -> Result<ClaudeCodeInfo, String> {
+    tauri::async_runtime::spawn_blocking(detect)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+fn detect() -> ClaudeCodeInfo {
     let Some(bin) = find_claude() else {
         return ClaudeCodeInfo {
             available: false,
@@ -186,7 +205,7 @@ pub fn claude_code_install(app: tauri::AppHandle) -> Result<(), String> {
 
             match child.wait() {
                 Ok(status) if status.success() => {
-                    let info = claude_code_detect();
+                    let info = detect();
                     if info.available {
                         emit_line(&format!("Installed {} at {}", info.version, info.path));
                         let _ = app.emit("cc://install", InstallEvent::Done { info, error: None });
@@ -201,7 +220,7 @@ pub fn claude_code_install(app: tauri::AppHandle) -> Result<(), String> {
             }
         }
 
-        let info = claude_code_detect();
+        let info = detect();
         let error = if info.available {
             None
         } else {
@@ -212,51 +231,44 @@ pub fn claude_code_install(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Stop a CLI run so that nothing it started outlives it. The CLI is spawned in
-/// its own process group (`process_group(0)` at spawn), and the Bash tool's
-/// shells run in theirs — so signal the whole group, not just the CLI pid, or
-/// whatever was cancelled keeps running. SIGTERM first, SIGKILL after a grace
-/// period. Runs off-thread: never blocks a command.
-///
-/// The group is only signalled while the leader is still alive: once it has
-/// exited its pid (and so the group id) can be recycled, and `kill -- -<pid>`
-/// would then hit an unrelated process group.
-pub fn stop_child(child: Child) {
-    std::thread::spawn(move || stop_group(child));
-}
-
-/// The body of `stop_child`, callable in tests without a thread.
-fn stop_group(child: Child) {
-    let mut child = child;
-    {
-        #[cfg(unix)]
-        {
-            let group = format!("-{}", child.id());
-            // Negative pid = the process group led by the child.
-            if child.try_wait().ok().flatten().is_none() {
-                let _ = Command::new("kill").args(["-TERM", "--", &group]).status();
-            }
-            let deadline = Instant::now() + Duration::from_secs(3);
-            while Instant::now() < deadline {
-                if let Ok(Some(_)) = child.try_wait() {
-                    return;
-                }
-                std::thread::sleep(Duration::from_millis(100));
-            }
-            // Still alive: the group is still ours, so escalate on it.
-            let _ = Command::new("kill").args(["-KILL", "--", &group]).status();
-        }
-        let _ = child.kill();
-        let _ = child.wait();
-    }
-}
-
 #[tauri::command]
 pub fn claude_code_cancel(state: State<ClaudeCodeState>, run_id: String) -> Result<(), String> {
     if let Some(child) = state.children.lock().unwrap().remove(&run_id) {
         stop_child(child);
     }
     Ok(())
+}
+
+/// Takes a run's bridge tools and temp files down with it, on every way out.
+struct RunGuard {
+    app: AppHandle,
+    run_id: String,
+    /// A file or a folder.
+    temp: Option<PathBuf>,
+}
+
+impl RunGuard {
+    fn new(app: AppHandle, run_id: &str) -> Self {
+        let run_id = run_id.to_string();
+        Self {
+            app,
+            run_id,
+            temp: None,
+        }
+    }
+}
+
+impl Drop for RunGuard {
+    fn drop(&mut self) {
+        self.app.state::<BridgeState>().unregister(&self.run_id);
+        if let Some(path) = &self.temp {
+            let _ = if path.is_dir() {
+                std::fs::remove_dir_all(path)
+            } else {
+                std::fs::remove_file(path)
+            };
+        }
+    }
 }
 
 #[cfg(test)]
@@ -279,7 +291,6 @@ mod smoke_tests {
         let mut cmd = Command::new(&bin);
         apply_shell_env(&mut cmd);
         cmd.arg("-p")
-            .arg("reply with exactly: PONG")
             .arg("--system-prompt")
             .arg("You are a smoke test. Reply with exactly what is asked.")
             .arg("--model")
@@ -288,10 +299,19 @@ mod smoke_tests {
             .arg("stream-json")
             .arg("--include-partial-messages")
             .arg("--verbose")
+            .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
 
-        let out = cmd.output().expect("failed to spawn claude");
+        let mut child = cmd.spawn().expect("failed to spawn claude");
+        use std::io::Write;
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(b"reply with exactly: PONG")
+            .unwrap();
+        let out = child.wait_with_output().expect("claude did not finish");
         let stdout = String::from_utf8_lossy(&out.stdout);
         let stderr = String::from_utf8_lossy(&out.stderr);
 

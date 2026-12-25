@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { useGaps } from "@/stores/gaps";
 import { useSettings } from "@/stores/settings";
-import { MODELS } from "@/types/domain";
-import { costFor } from "@/lib/claude";
+import { MODELS } from "@/lib/models/catalog";
+import { costFor } from "@/lib/models/claude";
 
 /**
  * Agents and settings saved before the Claude 5 rename carry retired

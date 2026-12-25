@@ -1,7 +1,7 @@
 /** `files` skill: read and list files, scoped by the fs plugin's capabilities. */
-import { isDesktop } from "../platform";
-import { errorMessage } from "../runError";
-import { readPiece } from "../record";
+import { isDesktop } from "@/lib/platform";
+import { errorMessage } from "@/lib/shared/runError";
+import { readPiece } from "@/lib/history/record";
 import { ask, refusal, str } from "./shared";
 import type { ClientTool } from "./types";
 

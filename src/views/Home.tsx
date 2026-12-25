@@ -1,18 +1,22 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { BotFace, BotStack } from "@/components/BotFace";
 import { Icon } from "@/components/Icon";
 import { CreateAssistant } from "@/components/CreateAssistant";
 import { useGaps } from "@/stores/gaps";
+import { usePresence } from "@/stores/presence";
+import { teamStatus } from "@/lib/ui/presence";
 import { useSettings } from "@/stores/settings";
 import { useConversations } from "@/stores/conversations";
 import { useChannelRuntime } from "@/stores/channelRuntime";
-import { chatPath, conversationPath } from "@/lib/destinations";
-import { relativeTime } from "@/lib/format";
+import { chatPath, conversationPath } from "@/lib/ui/destinations";
+import { relativeTime } from "@/lib/shared/format";
 
-import { stageChatDraft } from "@/lib/chatDrafts";
+import { stageChatDraft } from "@/lib/ui/chatDrafts";
 import { tools } from "@/components/workspaceNav";
 import type { Agent } from "@/types/domain";
+
+const Floor = lazy(() => import("@/components/world/Floor").then((m) => ({ default: m.Floor })));
 
 function StartChat({ people }: { people: Agent[] }) {
   const [id, setId] = useState("");
@@ -103,21 +107,42 @@ export function HomeView() {
   const assistants = gaps.filter((g) => g.agents.length > 0).slice(0, 6);
 
   const people = gaps.flatMap((g) => g.agents).filter((a) => a.status !== "paused");
+  const live = usePresence();
+  const navigate = useNavigate();
+  // Whoever is busy comes first, so there is always something going on in the window.
+  const busy = (a: Agent) => Number(live.turns.some((t) => t.agentId === a.id) || !!live.waiting[a.id]);
+  const onShow = [...people].sort((a, b) => busy(b) - busy(a)).slice(0, 6);
   return (
     <div className="mx-auto w-full max-w-5xl space-y-7 px-4 py-5 sm:px-7 lg:px-12 lg:py-9">
       <section
         className="home-intro relative isolate overflow-hidden rounded-3xl border border-border bg-surface p-4 sm:p-6"
         data-tauri-drag-region
       >
-        <div className="home-sky pointer-events-none absolute inset-0 -z-10" aria-hidden />
-        <div className="px-1 pt-1">
-          <h1 className="max-w-[80%] break-words text-2xl font-semibold leading-tight tracking-tight sm:max-w-[68%] sm:text-3xl">
-            {name ? `Hi, ${name}` : "What can we help with?"}
-          </h1>
-          <p className="mt-1.5 max-w-[68%] text-sm text-ink-2">
-            {people.length ? "Start a new conversation with an assistant." : "Choose an assistant to get started."}
-          </p>
+        <div className="flex items-start justify-between gap-4 px-1 pt-1">
+          <div className="min-w-0">
+            <h1 className="break-words text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">
+              {name ? `Hi, ${name}` : "What can we help with?"}
+            </h1>
+            <p role="status" className="mt-1.5 text-sm text-ink-2">
+              {people.length ? teamStatus(people, live) : "Choose an assistant to get started."}
+            </p>
+          </div>
+          {people.length > 0 && (
+            <Link to="/office" className="btn-ghost shrink-0">
+              Visit the office <Icon name="chevron" size={14} />
+            </Link>
+          )}
         </div>
+        {people.length > 0 && (
+          <Suspense fallback={<div className="h-56" />}>
+            <Floor
+              gaps={[{ ...gaps.find((g) => g.agents.length)!, id: "home", agents: onShow }]}
+              onSelect={(id) => navigate(`/agents/${id}`)}
+              names
+              className="home-office -mx-4 -mb-6 mt-2 h-60 sm:-mx-6"
+            />
+          </Suspense>
+        )}
         <StartChat people={people} />
       </section>
       {approvals > 0 && (

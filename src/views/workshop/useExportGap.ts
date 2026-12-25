@@ -1,6 +1,6 @@
 import { useDialog } from "@/hooks/useDialog";
-import { downloadGap } from "@/lib/gapfile";
-import { errorMessage } from "@/lib/runError";
+import { downloadGap } from "@/lib/packs/gapfile";
+import { errorMessage } from "@/lib/shared/runError";
 import type { Gap } from "@/types/domain";
 
 /** Export a pack as a .gap file, telling the user when it fails. */

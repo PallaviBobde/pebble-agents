@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { normalizeGap } from "@/lib/gapSchema";
-import { decodeShareCode, encodeShareCode, parseGapFile } from "@/lib/gapfile";
-import { MODELS } from "@/types/domain";
+import { normalizeGap } from "@/lib/packs/gapSchema";
+import { decodeShareCode, encodeShareCode, parseGapFile } from "@/lib/packs/gapfile";
+import { MODELS } from "@/lib/models/catalog";
 
 const minimal = { name: "Pack", agents: [{ name: "Scout" }] };
 

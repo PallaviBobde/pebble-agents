@@ -1,12 +1,14 @@
 import { lazy, Suspense, type ComponentType } from "react";
 import { BotFace } from "@/components/BotFace";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { presenceOf } from "@/lib/ui/presence";
+import { usePresence } from "@/stores/presence";
 import { useGaps } from "@/stores/gaps";
 import type { Agent } from "@/types/domain";
 import { Button, EmptyState, Spinner, Tabs } from "@/components/ui";
-import { BackButton, PageBody } from "@/components/Shell";
+import { BackButton, PageBody } from "@/components/Page";
 import { Icon } from "@/components/Icon";
-import { isRestricted } from "@/lib/agentPermissions";
+import { isRestricted } from "@/lib/security/agentPermissions";
 import { Chat } from "./agent/Chat";
 
 const ConfigTab = lazy(() => import("./agent/ConfigTab").then((m) => ({ default: m.ConfigTab })));
@@ -28,6 +30,7 @@ export function AgentDetailView() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const { state } = useLocation();
+  const live = usePresence();
   const agent = useGaps((s) => s.findAgent(id)?.agent);
   const gap = useGaps((s) => s.findAgent(id)?.gap);
   const updateAgent = useGaps((s) => s.updateAgent);
@@ -66,7 +69,7 @@ export function AgentDetailView() {
       <div className="border-b border-border bg-bg px-3 sm:px-5 lg:px-7" data-tauri-drag-region>
         <div className="flex min-h-[72px] items-center gap-2 sm:gap-3 py-3">
           <BackButton fallback={fromGroup ?? "/agents"} label={fromGroup ? gap.name : "Chats"} />
-          <BotFace name={agent.name} size={38} />
+          <BotFace name={agent.name} size={44} mood={presenceOf(agent, live).mood} />
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-base font-semibold">{agent.name}</h1>
             <p className="mt-0.5 truncate text-sm text-ink-3">{agent.role}</p>

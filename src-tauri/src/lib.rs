@@ -3,8 +3,11 @@ mod channels;
 mod claude_code;
 mod desktop;
 mod e2e;
+mod env;
+mod machine;
 mod models;
 mod net;
+mod process;
 mod pty;
 mod record;
 mod shell;
@@ -48,7 +51,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             models::local_model,
-            models::machine_stats,
+            machine::machine_stats,
             pty::pty_spawn,
             pty::pty_write,
             pty::pty_resize,
@@ -69,7 +72,6 @@ pub fn run() {
             record::record_get,
             record::record_clear,
             record::record_clear_all,
-            record::record_trim,
             channels::telegram::telegram_start,
             channels::telegram::telegram_send,
             channels::telegram::telegram_edit,

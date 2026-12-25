@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, renderHook } from "@testing-library/react";
-import { runAgentTurn } from "@/lib/agentRun";
-import { runConversationTurn } from "@/lib/conversationTurn";
+import { runAgentTurn } from "@/lib/engine/agentRun";
+import { runConversationTurn } from "@/lib/engine/conversationTurn";
 import { useConversations } from "@/stores/conversations";
 import { useGaps } from "@/stores/gaps";
 import { useSettings } from "@/stores/settings";
 import { useRuns } from "@/stores/runs";
 import { useChat } from "@/hooks/useChat";
 import { Markdown } from "@/components/Markdown";
-import { recordHref } from "@/lib/recordLink";
+import { recordHref } from "@/lib/history/recordLink";
 import { retrieve } from "@/lib/knowledge";
-import { createSteerQueue } from "@/lib/steer";
+import { createSteerQueue } from "@/lib/engine/steer";
 import type { Agent } from "@/types/domain";
 
 let agent: Agent;

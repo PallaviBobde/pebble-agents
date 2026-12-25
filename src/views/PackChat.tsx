@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { BotFace, BotStack } from "@/components/BotFace";
 import { useGaps } from "@/stores/gaps";
 import { Button, EmptyState } from "@/components/ui";
-import { BackButton, PageBody } from "@/components/Shell";
+import { BackButton, PageBody } from "@/components/Page";
 import { Icon } from "@/components/Icon";
 import { Chat } from "./agent/Chat";
 
@@ -37,7 +37,7 @@ export function PackChatView() {
         <div className="flex min-h-[80px] items-center gap-3 py-3">
           <BackButton fallback="/agents" label="Chats" />
           <span className="hidden sm:inline-flex">
-            <BotStack agents={gap.agents} size={30} />
+            <BotStack agents={gap.agents} size={36} />
           </span>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-base font-semibold tracking-tight">{gap.name}</h1>

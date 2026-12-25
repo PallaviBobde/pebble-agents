@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 
 // Force the keyword fallback so tests never load the embeddings model.
-vi.mock("@/lib/embeddings", () => ({
+vi.mock("@/lib/knowledge/embeddings", () => ({
   embeddingsAvailable: () => false,
   embed: async () => null,
   cosine: () => 0,

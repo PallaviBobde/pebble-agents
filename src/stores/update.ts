@@ -6,7 +6,7 @@
  */
 import { create } from "zustand";
 import { isDesktop } from "@/lib/platform";
-import { flushPendingWrites } from "@/lib/persistStorage";
+import { flushPendingWrites } from "@/lib/platform/persistStorage";
 
 type Status = "idle" | "checking" | "current" | "available" | "downloading" | "error";
 

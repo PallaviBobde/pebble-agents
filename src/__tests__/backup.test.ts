@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { collectBackup, applyBackup } from "@/lib/backup";
+import { collectBackup, applyBackup } from "@/lib/packs/backup";
 
 const settings = (extra: Record<string, unknown>) => JSON.stringify({ state: { theme: "dusk", ...extra }, version: 0 });
 const packs = (...names: string[]) =>
@@ -88,7 +88,7 @@ describe("backup export/restore", () => {
 });
 
 it("backs up unsaved changes when storage is full, still stripping credentials", async () => {
-  const { deferredStorage } = await import("@/lib/persistStorage");
+  const { deferredStorage } = await import("@/lib/platform/persistStorage");
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
     throw new DOMException("Full", "QuotaExceededError");
   });

@@ -44,22 +44,24 @@ pub fn pty_spawn(app: tauri::AppHandle, state: State<PtyState>, cols: u16, rows:
     }
     cmd.env("TERM", "xterm-256color");
 
-    let _child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
+    let mut child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
     let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
     let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
 
     // Pump reader -> frontend.
     std::thread::spawn(move || {
         let mut buf = [0u8; 4096];
+        let mut pending = Vec::new();
         loop {
             match reader.read(&mut buf) {
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
-                    let chunk = String::from_utf8_lossy(&buf[..n]).to_string();
-                    let _ = app.emit("pty://data", chunk);
+                    pending.extend_from_slice(&buf[..n]);
+                    let _ = app.emit("pty://data", take_text(&mut pending));
                 }
             }
         }
+        let _ = child.wait();
     });
 
     *state.inner.lock().unwrap() = Some(PtyHandle {
@@ -67,6 +69,24 @@ pub fn pty_spawn(app: tauri::AppHandle, state: State<PtyState>, cols: u16, rows:
         writer,
     });
     Ok(())
+}
+
+/// Everything decodable so far. A character split across two reads stays in
+/// `pending` until its remaining bytes arrive.
+fn take_text(pending: &mut Vec<u8>) -> String {
+    let end = match std::str::from_utf8(pending) {
+        Err(e) if e.error_len().is_none() => e.valid_up_to(),
+        _ => pending.len(),
+    };
+    String::from_utf8_lossy(&pending.drain(..end).collect::<Vec<_>>()).into_owned()
+}
+
+#[test]
+fn a_character_split_across_reads_survives() {
+    let mut pending = b"a\xC3".to_vec();
+    assert_eq!(take_text(&mut pending), "a");
+    pending.push(0xA9);
+    assert_eq!(take_text(&mut pending), "é");
 }
 
 #[tauri::command]

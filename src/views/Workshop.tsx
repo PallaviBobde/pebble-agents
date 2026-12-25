@@ -2,11 +2,12 @@ import { useState } from "react";
 import { BotFace } from "@/components/BotFace";
 import { useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { PageBody, PageHeader } from "@/components/Shell";
+import { PageBody, PageHeader } from "@/components/Page";
 import { Avatar, Button, Card, CardHeader, Badge, Field } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { useGaps } from "@/stores/gaps";
-import { MODELS, type ModelId } from "@/types/domain";
+import type { ModelId } from "@/types/domain";
+import { MODELS } from "@/lib/models/catalog";
 
 const COLORS = ["#D9703A", "#C49A3C", "#7FA36B", "#6B8FA8", "#A8738F", "#B5654F"];
 

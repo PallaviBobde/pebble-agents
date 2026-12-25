@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // The store layer is a mocked IPC boundary; the tool logic itself is real.
 const readPiece = vi.fn();
-vi.mock("@/lib/record", () => ({ readPiece: (...a: unknown[]) => readPiece(...a) }));
+vi.mock("@/lib/history/record", () => ({ readPiece: (...a: unknown[]) => readPiece(...a) }));
 vi.mock("@/lib/platform", () => ({ isDesktop: () => true, openExternal: vi.fn() }));
 
 const { readRecordTool } = await import("@/lib/tools/files");

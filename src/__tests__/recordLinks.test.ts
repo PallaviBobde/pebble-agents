@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { compressHistory, TOOL_STUB_CHARS, KEEP_RECENT, type Piece } from "@/lib/compress";
-import { parseRecordHref, isRecordHref, recordHref } from "@/lib/recordLink";
-import { apiHistory } from "@/lib/harness/context";
+import { compressHistory, type Piece } from "@/lib/history/compress";
+import { parseRecordHref, isRecordHref, recordHref } from "@/lib/history/recordLink";
+import { apiHistory } from "@/lib/history/context";
 import type { ChatMessage } from "@/types/domain";
 
 describe("record:// links", () => {
@@ -35,17 +35,16 @@ describe("record:// links", () => {
     expect(parseRecordHref("record://%/rec-abc")).toBeNull();
   });
 
-  it("a compressed stub carries a link that parses back to its own record", () => {
+  it("a condensed message carries a link that parses back to its own record", () => {
     const h: Piece[] = [
       { role: "user", text: "read it" },
       {
-        role: "tool",
-        tool: "read_file",
-        text: "z".repeat(TOOL_STUB_CHARS * 5),
+        role: "user",
+        text: "z".repeat(2_000),
         recordId: "rec-deadbeef",
         conversation: "chat 7",
       },
-      ...Array.from({ length: KEEP_RECENT + 1 }, () => ({ role: "user" as const, text: "pad ".repeat(400) })),
+      ...Array.from({ length: 4 }, () => ({ role: "user" as const, text: "pad ".repeat(400) })),
     ];
     // 8407 chars of history; a 1k-token (4k-char) budget forces a real trim.
     const out = compressHistory(h, 1_000);
@@ -60,7 +59,7 @@ describe("record:// links", () => {
 
   it("links survive even when the work log is elided to its manifest", () => {
     const h: Piece[] = [
-      { role: "tool", tool: "bash", text: "z".repeat(20_000), recordId: "rec-keepme", conversation: "c1" },
+      { role: "user", text: "z".repeat(20_000), recordId: "rec-keepme", conversation: "c1" },
       ...Array.from({ length: 30 }, (_, i) => ({ role: "user" as const, text: `pad ${i} ` + "p".repeat(500) })),
     ];
     const out = compressHistory(h, 2_000);

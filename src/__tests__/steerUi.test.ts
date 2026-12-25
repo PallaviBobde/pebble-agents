@@ -4,8 +4,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const runTurn = vi.hoisted(() => vi.fn());
 
-vi.mock("@/lib/conversationTurn", () => ({ runConversationTurn: runTurn, failedTurn: () => undefined }));
-vi.mock("@/lib/pack", () => ({ runPackTurn: runTurn, pickAgent: () => undefined }));
+vi.mock("@/lib/engine/conversationTurn", () => ({ runConversationTurn: runTurn, failedTurn: () => undefined }));
+vi.mock("@/lib/engine/packTurn", () => ({ runPackTurn: runTurn, pickAgent: () => undefined }));
 
 const { classifyMidRun } = await import("@/hooks/useChat");
 
@@ -59,7 +59,7 @@ describe("useChat steering queue lifecycle", () => {
     const agent = { id: "a1", name: "A", skills: [], connectors: [] } as never;
     const { result } = renderHook(() => useChat({ agent }, "conv-1"));
 
-    let pending: Promise<void>;
+    let pending: Promise<string>;
     await act(async () => {
       pending = result.current.send("build it");
     });
@@ -81,5 +81,23 @@ describe("useChat steering queue lifecycle", () => {
       await pending;
     });
     expect(runTurn).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands back a steer the turn failed to read, instead of losing it", async () => {
+    const { renderHook, act } = await import("@testing-library/react");
+    const { useChat } = await import("@/hooks/useChat");
+    let fail: (e: Error) => void = () => {};
+    runTurn.mockImplementation(() => new Promise((_, reject) => (fail = reject)));
+    const agent = { id: "a1", name: "A", skills: [], connectors: [] } as never;
+    const { result } = renderHook(() => useChat({ agent }, "conv-1"));
+    let unread: Promise<string>;
+    await act(async () => {
+      unread = result.current.send("build it");
+    });
+    await act(async () => {
+      expect(result.current.steer("use tabs")).toBe("steered");
+      fail(new Error("network"));
+      expect(await unread).toBe("use tabs");
+    });
   });
 });

@@ -7,7 +7,7 @@
  *  3. run — everything else becomes a turn in that chat's conversation.
  */
 import type { Channel, ChannelOwner } from "@/types/domain";
-import type { ChannelRef } from "../approval";
+import type { ChannelRef } from "@/lib/security/approval";
 import { useGaps } from "@/stores/gaps";
 import { channelKey } from "@/stores/channelRuntime";
 import { settleFromChat, typedAnswer, type Decision } from "./approvals";

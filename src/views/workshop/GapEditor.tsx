@@ -2,7 +2,7 @@ import { useState, type ComponentType } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
 import { Button, EmptyState, Modal } from "@/components/ui";
-import { PageBody, PageHeader } from "@/components/Shell";
+import { PageBody, PageHeader } from "@/components/Page";
 import { usePublished } from "@/stores/published";
 import { Icon } from "@/components/Icon";
 import { useGaps } from "@/stores/gaps";
@@ -14,8 +14,8 @@ import { EnvironmentSection } from "./sections/Environment";
 import { AdvancedSection } from "./sections/Advanced";
 import { PackKnowledge } from "../agent/KnowledgeTab";
 import { useExportGap } from "./useExportGap";
-import { chatPath } from "@/lib/destinations";
-import { encodeShareCode } from "@/lib/gapfile";
+import { chatPath } from "@/lib/ui/destinations";
+import { encodeShareCode } from "@/lib/packs/gapfile";
 
 type Section = "identity" | "agents" | "knowledge" | "mcp" | "environment" | "advanced";
 /** Adding a section is one entry here plus its component in ./sections. */

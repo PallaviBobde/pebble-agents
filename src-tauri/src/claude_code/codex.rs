@@ -8,11 +8,12 @@ use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use super::env::{apply_shell_env, find_cli};
 use super::run::Watchdog;
 use super::stream::{CcEvent, StreamState};
-use super::ClaudeCodeState;
+use super::{check_run_id, ClaudeCodeState, RunGuard};
 use crate::bridge::BridgeState;
+use crate::env::{apply_shell_env, find_cli};
+use crate::process::own_group;
 
 #[derive(Serialize)]
 pub struct CodexStatus {
@@ -59,16 +60,12 @@ pub fn codex_cli_run(
     bridge_tools: Option<Vec<Value>>,
     web_search: Option<bool>,
 ) -> Result<(), String> {
-    if run_id.len() != 10
-        || !run_id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-    {
-        return Err("Invalid conversation run ID.".into());
-    }
+    check_run_id(&run_id)?;
     let bin = find_cli("codex").ok_or("Codex CLI is not installed. Install it and run `codex login`.")?;
     let dir = std::env::temp_dir().join(format!("forge-codex-{}-{run_id}", std::process::id()));
     std::fs::create_dir(&dir).map_err(|e| format!("Could not prepare Codex chat: {e}"))?;
+    let mut guard = RunGuard::new(app.clone(), &run_id);
+    guard.temp = Some(dir.clone());
     let mut cmd = command(&bin);
     cmd.current_dir(&dir).args([
         "exec",
@@ -105,7 +102,6 @@ pub fn codex_cli_run(
     let tools = bridge_tools.unwrap_or_default();
     if !tools.is_empty() {
         if !bridge.available() {
-            let _ = std::fs::remove_dir(&dir);
             return Err("Forge tool bridge is unavailable. Restart Forge and try again.".into());
         }
         // Forge supplies only the enabled client executors. No native Codex
@@ -115,6 +111,10 @@ pub fn codex_cli_run(
             "mcp_servers.forge.required=true",
             "-c",
             "mcp_servers.forge.tool_timeout_sec=1200",
+            // Codex refuses tool calls it would have to ask about, and exec mode
+            // cannot ask. Forge's own approval gate decides instead.
+            "-c",
+            "mcp_servers.forge.default_tools_approval_mode=\"approve\"",
         ]);
         let entry = bridge.register(&run_id, tools, false);
         let url = entry["url"].to_string();
@@ -134,24 +134,13 @@ pub fn codex_cli_run(
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
-    // Own process group, so `stop_child` signals this run and its children only.
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        cmd.process_group(0);
-    }
-    let mut child = cmd.spawn().map_err(|e| {
-        bridge.unregister(&run_id);
-        let _ = std::fs::remove_dir_all(&dir);
-        format!("Could not start Codex: {e}")
-    })?;
+    own_group(&mut cmd);
+    let mut child = cmd.spawn().map_err(|e| format!("Could not start Codex: {e}"))?;
     // A piped stdio handle is always present; if it somehow is not, kill the
-    // already-spawned child and drop the temp dir rather than leaking both.
+    // already-spawned child rather than leaking it.
     let (Some(stdout), Some(stdin)) = (child.stdout.take(), child.stdin.take()) else {
         let _ = child.kill();
         let _ = child.wait();
-        bridge.unregister(&run_id);
-        let _ = std::fs::remove_dir_all(&dir);
         return Err("Codex stdio was unavailable.".into());
     };
     state.children.lock().unwrap().insert(run_id.clone(), child);
@@ -189,8 +178,7 @@ pub fn codex_cli_run(
         } else if stream.error.is_none() && (!status.is_some_and(|s| s.success()) || !stream.has_text()) {
             stream.error = Some("Codex couldn't finish this reply. Check your ChatGPT login in Settings.".into());
         }
-        app.state::<BridgeState>().unregister(&run_id);
-        let _ = std::fs::remove_dir_all(&dir);
+        drop(guard);
         let _ = app.emit("cc://event", stream.into_done());
     });
     Ok(())

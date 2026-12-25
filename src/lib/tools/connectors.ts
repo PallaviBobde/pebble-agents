@@ -4,8 +4,8 @@
  * Adding a provider is one entry; removing one is deleting it.
  */
 import type { Agent, Connector } from "@/types/domain";
-import { httpFetch } from "../http";
-import { errorMessage } from "../runError";
+import { httpFetch } from "@/lib/security/http";
+import { errorMessage } from "@/lib/shared/runError";
 import { RESPONSE_LIMIT } from "./shared";
 import type { ClientTool, ToolContext } from "./types";
 

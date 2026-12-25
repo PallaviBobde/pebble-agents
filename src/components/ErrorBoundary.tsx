@@ -1,7 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Button, Card } from "./ui";
 import { Icon } from "./Icon";
-import { logger } from "@/lib/log";
+import { logger } from "@/lib/platform/log";
 
 /**
  * Catches render/lifecycle throws so one bad view can't blank the whole window.

@@ -1,16 +1,10 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { deferredStorage } from "@/lib/persistStorage";
-import { currentModel } from "@/types/domain";
+import { deferredStorage } from "@/lib/platform/persistStorage";
+import { currentModel } from "@/lib/models/catalog";
 import type { ModelId, RuntimeKind, Settings, ThemeName } from "@/types/domain";
 
 interface SettingsStore extends Settings {
-  provider?: import("@/lib/modelLibrary").Provider;
-  lastUsed?: Record<string, number>;
-  cleanup?: boolean;
-  autoRoute?: boolean;
-  voiceKey?: string;
-  checkedModels?: Record<string, boolean>;
   setApiKey: (key: string) => void;
   setCcToken: (token: string) => void;
   setDefaultModel: (m: ModelId) => void;
@@ -36,13 +30,13 @@ const initial: Settings = {
   onboarded: false,
   keepAwake: true,
   priceOverrides: {},
+  cleanup: true,
 };
 
 export const useSettings = create<SettingsStore>()(
   persist(
     (set) => ({
       ...initial,
-      cleanup: true,
       setApiKey: (apiKey) => set({ apiKey }),
       setCcToken: (ccToken) => set({ ccToken }),
       setDefaultModel: (defaultModel) => set({ defaultModel }),
@@ -58,7 +52,6 @@ export const useSettings = create<SettingsStore>()(
           autoRoute: false,
           voiceKey: undefined,
           provider: undefined,
-          cleanup: true,
           lastUsed: undefined,
           checkedModels: undefined,
         }),

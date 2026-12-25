@@ -43,6 +43,8 @@ pub(super) fn build_multipart(
             .unwrap()
             .as_nanos()
     );
+    // A quote or line break in a file's name must not end the header early.
+    let filename = filename.replace(['"', '\r', '\n'], "_");
     let mut body = Vec::new();
     for (name, value) in fields {
         body.extend_from_slice(

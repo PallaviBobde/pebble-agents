@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from "react";
 import type { Agent, Gap } from "@/types/domain";
-import { runConversationTurn } from "@/lib/conversationTurn";
-import { runPackTurn } from "@/lib/pack";
-import { MAX_STEER_CHARS, createSteerQueue, type SteerQueue } from "@/lib/steer";
+import { runConversationTurn } from "@/lib/engine/conversationTurn";
+import { runPackTurn } from "@/lib/engine/packTurn";
+import { MAX_STEER_CHARS, createSteerQueue, type SteerQueue } from "@/lib/engine/steer";
 
 /** Who the chat is with: one agent, or a whole pack. */
 export type ChatTarget = { agent: Agent; gap?: undefined } | { gap: Gap; agent?: undefined };
@@ -24,7 +24,7 @@ export function classifyMidRun(text: string): { steer: string | null; note: stri
 
 /**
  * Drives the in-app chat for one conversation: the React state (streaming,
- * stop) around the shared turn engine in `lib/conversationTurn.ts`.
+ * stop) around the shared turn engine in `lib/engine/conversationTurn.ts`.
  */
 export function useChat(target: ChatTarget, conversationId: string) {
   const [active, setActive] = useState<string>();
@@ -33,10 +33,11 @@ export function useChat(target: ChatTarget, conversationId: string) {
   const { agent, gap } = target;
 
   const send = useCallback(
-    /** `into` overrides the conversation: the chat creates its first one on the first send. */
-    async (text: string, into = conversationId, collaborate = false, retryMessageId?: string) => {
+    /** `into` overrides the conversation: the chat creates its first one on the first send.
+     *  Resolves to the lines typed mid-turn that no reply ever took. */
+    async (text: string, into = conversationId, collaborate = false, retryMessageId?: string): Promise<string> => {
       const trimmed = text.trim();
-      if (!trimmed || abortRef.current) return;
+      if (!trimmed || abortRef.current) return "";
 
       setActive(into);
       const controller = new AbortController();
@@ -44,11 +45,13 @@ export function useChat(target: ChatTarget, conversationId: string) {
       const steer = createSteerQueue();
       steerRef.current = steer;
       const opts = { trigger: "chat" as const, signal: controller.signal, retryMessageId, steer };
+      let next = trimmed;
       try {
-        let next = trimmed;
         while (next && !controller.signal.aborted) {
-          if (gap) await runPackTurn(gap, into, next, { ...opts, collaborate });
-          else await runConversationTurn(agent, into, next, opts);
+          const line = next;
+          next = "";
+          if (gap) await runPackTurn(gap, into, line, { ...opts, collaborate });
+          else await runConversationTurn(agent, into, line, opts);
           // Missed the final model call (including CLI runs). Start a new turn in the same chat.
           next = steer.drain().join("\n");
           opts.retryMessageId = undefined;
@@ -61,6 +64,7 @@ export function useChat(target: ChatTarget, conversationId: string) {
         abortRef.current = null;
         steerRef.current = null;
       }
+      return [next, ...steer.drain()].filter(Boolean).join("\n");
     },
     [agent, gap, conversationId],
   );

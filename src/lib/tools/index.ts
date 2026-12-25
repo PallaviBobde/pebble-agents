@@ -15,10 +15,10 @@
  * To remove one: delete it from SKILL_TOOLS.
  */
 import type { Agent, Skill } from "@/types/domain";
-import type { AnyTool } from "../claude";
-import { newTurn } from "../approval";
-import { webFetchToolType, webSearchToolType } from "../aiConfig";
-import { errorMessage } from "../runError";
+import type { AnyTool } from "@/lib/models/claude";
+import { newTurn } from "@/lib/security/approval";
+import { webFetchToolType, webSearchToolType } from "@/lib/models/aiConfig";
+import { errorMessage } from "@/lib/shared/runError";
 import { httpTool, jsTool } from "./web";
 import { fileTools } from "./files";
 import { rememberTool } from "./memory";
@@ -27,8 +27,8 @@ import { computerTools } from "./computer";
 import { connectorTools } from "./connectors";
 import { UNTRUSTED_OUTPUT, fenceUntrusted, shellOutputHasContent } from "./untrusted";
 import type { ClientTool, Executor, ToolContext, ToolInput, ToolOutput } from "./types";
-import { logger } from "../log";
-import { isRestricted } from "../agentPermissions";
+import { logger } from "@/lib/platform/log";
+import { isRestricted } from "@/lib/security/agentPermissions";
 import { scopedGitHubTools } from "./githubScoped";
 
 export type { ClientTool, Executor, ToolContext, ToolImage, ToolInput, ToolOutput } from "./types";
@@ -100,6 +100,15 @@ export function buildTools(agent: Agent): AssembledTools {
   return { defs, executors };
 }
 
+/** Add tools to an assembled set. A name clash is a bug, never a silent override. */
+export function addTools(defs: AnyTool[], executors: Record<string, Executor>, tools: ClientTool[]): void {
+  for (const t of tools) {
+    if (defs.some((d) => d.name === t.def.name)) throw new Error("Duplicate tool name.");
+    defs.push(t.def);
+    executors[t.def.name] = t.run;
+  }
+}
+
 /**
  * Tools the Claude Code CLI already has natively (Bash, Read, Write,
  * WebFetch…). Everything else an agent has — memory, connectors, send_file,
@@ -123,10 +132,7 @@ export function buildCliBridgeTools(
   if (isRestricted(agent)) return { defs: [], executors: {} };
   const { defs, executors } = buildTools(agent);
   if (provider === "codex" && executors.run_shell && !agent.skills.some((s) => s.kind === "files")) {
-    for (const t of fileTools) {
-      defs.push(t.def);
-      executors[t.def.name] = t.run;
-    }
+    addTools(defs, executors, fileTools);
   }
   const keep = (name: string) =>
     (provider === "codex" || !CLI_NATIVE.has(name)) && !(headless && name === "schedule_routine") && !!executors[name];

@@ -1,27 +1,23 @@
-import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
-import { BotFace, BotStack } from "@/components/BotFace";
-import { ConnectChat } from "@/components/ConnectChat";
+import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import type { Agent, ChatMessage, RuntimeKind, ToolCall } from "@/types/domain";
+import type { Agent, ChatMessage, RuntimeKind } from "@/types/domain";
+import { ConnectChat } from "@/components/ConnectChat";
+import { Button } from "@/components/ui";
 import { useChat, type ChatTarget } from "@/hooks/useChat";
-import { pickAgent } from "@/lib/pack";
-import { useConversations } from "@/stores/conversations";
-import { useSettings } from "@/stores/settings";
-import { useGaps } from "@/stores/gaps";
-import { Markdown } from "@/components/Markdown";
-import { Icon } from "@/components/Icon";
-import { Button, Modal, Spinner } from "@/components/ui";
-import { AddDocumentDialog, AddMemoryDialog } from "@/components/AddKnowledge";
-import RoutineDialog from "@/components/RoutineDialog";
-import { fmtUsd, fmtTokens, relativeTime } from "@/lib/format";
-import { describeStep, elapsed } from "@/lib/activity";
-import { useNow } from "@/hooks/useNow";
 import { useChatConnections } from "@/hooks/useChatConnections";
-import { classifyError, recoveryMessage } from "@/lib/runError";
-import { isRestricted, runtimeFor } from "@/lib/agentPermissions";
-import { useGitHubPermissions } from "@/stores/githubPermissions";
-import { chatDrafts, saveChatDraft } from "@/lib/chatDrafts";
-import { failedTurn } from "@/lib/conversationTurn";
+import { failedTurn } from "@/lib/engine/conversationTurn";
+import { pickAgent } from "@/lib/engine/packTurn";
+import { isRestricted, runtimeFor } from "@/lib/security/agentPermissions";
+import { classifyError } from "@/lib/shared/runError";
+import { chatDrafts, saveChatDraft } from "@/lib/ui/chatDrafts";
+import { useConversations } from "@/stores/conversations";
+import { useGaps } from "@/stores/gaps";
+import { useSettings } from "@/stores/settings";
+import { ChatActions } from "./chat/ChatActions";
+import { ChatHistory } from "./chat/ChatHistory";
+import { Composer } from "./chat/Composer";
+import { EmptyChat } from "./chat/EmptyChat";
+import { AssistantMessage, UserMessage } from "./chat/Message";
 
 /**
  * The chat thread, with one agent or with a whole pack. In a pack chat each
@@ -58,7 +54,7 @@ export function Chat(
   const convId = thread.startsWith("draft:") ? "" : thread;
   const conv = useConversations((s) => s.get(convId));
   const ownerId = gap ? gap.id : target.agent.id;
-  const agentConvs = useMemo(
+  const ownConversations = useMemo(
     () =>
       conversations
         .filter((c) => (gap ? c.gapId === ownerId : c.agentId === ownerId))
@@ -73,36 +69,12 @@ export function Chat(
     saveChatDraft(owner, thread, text);
     setDraftValue(text);
   };
-  const [action, setAction] = useState<"menu" | "document" | "memory" | "routine" | null>(null);
+  const [actionsOpen, setActionsOpen] = useState(false);
   const [saved, setSaved] = useState("");
   const [connection, setConnection] = useState<{ agent?: Agent; repair: boolean }>();
   const [reconnected, setReconnected] = useState<string>();
   const [collaborate, setCollaborate] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [historyQuery, setHistoryQuery] = useState("");
-  const [historyLimit, setHistoryLimit] = useState(40);
-  const searchRef = useRef<HTMLInputElement>(null);
-  const query = historyQuery.trim().toLowerCase();
-  const matches = useMemo(
-    () =>
-      historyOpen && query
-        ? agentConvs.filter(
-            (c) =>
-              c.title.toLowerCase().includes(query) ||
-              c.origin?.from.toLowerCase().includes(query) ||
-              c.messages.some((m) => m.content.toLowerCase().includes(query)),
-          )
-        : agentConvs,
-    [historyOpen, query, agentConvs],
-  );
-  const unsent = historyOpen
-    ? Array.from(chatDrafts(owner) ?? []).filter(
-        ([id, text]) => (!id || id.startsWith("draft:")) && text.toLowerCase().includes(query),
-      )
-    : [];
-  useEffect(() => {
-    if (historyOpen) searchRef.current?.focus();
-  }, [historyOpen]);
   const [visibleCount, setVisibleCount] = useState(60);
   const [awayFromBottom, setAwayFromBottom] = useState(false);
   const followRef = useRef(true);
@@ -111,7 +83,6 @@ export function Chat(
   const agent: Agent | undefined = gap ? pickAgent(gap, messages, draft.trim()) : target.agent;
   const author = (m: ChatMessage) => (m.agentId && gap ? gap.agents.find((a) => a.id === m.agentId) : agent);
   const restricted = isRestricted(agent);
-  const githubGrant = useGitHubPermissions((state) => (agent ? state.grants[agent.id] : undefined));
   const runtime = runtimeFor(agent, defaultRuntime);
   const connections = useChatConnections(runtime);
   const availability = connections.availability(runtime);
@@ -128,32 +99,11 @@ export function Chat(
     classifyError(lastMessage.error) === "auth";
   const needsConnection = availability !== "ready" || needsReconnect;
   const title = gap ? gap.name : (agent?.name ?? "");
-  const knowledgeTarget = gap
-    ? { gapId: gap.id, audience: `everyone in ${gap.name}` }
-    : { agentId: target.agent.id, audience: target.agent.name };
   const actionButton = useRef<HTMLButtonElement>(null);
-  const closeAction = () => {
-    setAction(null);
-    requestAnimationFrame(() => actionButton.current?.focus());
-  };
-  const starterPrompts = restricted
-    ? githubGrant
-      ? ["Compare a GitHub branch", ...(githubGrant.allowDrafts ? ["Open a draft pull request"] : [])]
-      : []
-    : agent?.skills.some((skill) => skill.kind === "schedules" && skill.enabled)
-      ? ["Help me plan my day", "Remember a preference for me", "Set up a weekday morning briefing"]
-      : ["What can you help me with?", "Help me get started with an idea", "Help me make a plan"];
 
   const pending = [...messages].reverse().find((m) => m.pending);
   const scrollRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
-    const input = taRef.current;
-    if (input) {
-      input.style.height = "auto";
-      input.style.height = Math.min(input.scrollHeight, 160) + "px";
-    }
-  }, [draft]);
   const openConnection = () => {
     if (needsReconnect && !failure?.retryable && !draft.trim()) {
       const unsent = messages[messages.length - 2];
@@ -200,6 +150,17 @@ export function Chat(
     followRef.current = true;
     setAwayFromBottom(false);
   };
+  const threadRef = useRef(thread);
+  useEffect(() => {
+    threadRef.current = thread;
+  }, [thread]);
+  /** A correction the reply ended without reading goes back in the composer. */
+  const keepUnread = (into: string) => (lines: string) => {
+    if (!lines) return;
+    const text = [lines, chatDrafts(owner)?.get(into)].filter(Boolean).join("\n");
+    saveChatDraft(owner, into, text);
+    if (threadRef.current === into) setDraftValue(text);
+  };
   const submit = () => {
     if (!draft.trim() || nobody || runningElsewhere) return;
     // Mid-turn, this line goes to the running agent rather than starting a new
@@ -236,7 +197,7 @@ export function Chat(
       setThread(into);
       target.onConversationChange?.(into);
     }
-    void send(draft, into, collaborate);
+    void send(draft, into, collaborate).then(keepUnread(into));
     setCollaborate(false);
     setDraft("");
   };
@@ -259,92 +220,19 @@ export function Chat(
     }
     followRef.current = true;
     setAwayFromBottom(false);
-    void send(failure.request.content, convId, false, failure.reply.id);
+    void send(failure.request.content, convId, false, failure.reply.id).then(keepUnread(convId));
   };
 
   return (
     <div className="relative flex h-full">
       {historyOpen && (
-        <Modal open title="Chat history" onClose={() => setHistoryOpen(false)} width={540}>
-          <div className="relative">
-            <Icon
-              name="search"
-              size={16}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3"
-            />
-            <input
-              ref={searchRef}
-              aria-label="Search conversation history"
-              className="input pl-9"
-              placeholder="Search titles and messages…"
-              value={historyQuery}
-              onChange={(e) => {
-                setHistoryQuery(e.target.value);
-                setHistoryLimit(40);
-              }}
-            />
-          </div>
-          <div className="mt-3 max-h-[52vh] space-y-1 overflow-y-auto">
-            {unsent.map(([id, text]) => (
-              <button
-                key={id}
-                onClick={() => switchChat(id)}
-                aria-current={id === thread ? true : undefined}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-surface-2 aria-current:bg-brand/10"
-              >
-                <Icon name="edit" size={16} className="shrink-0 text-ink-3" />
-                <span className="min-w-0 flex-1 truncate">{text}</span>
-                <span className="text-xs text-brand">Draft</span>
-              </button>
-            ))}
-            {matches.slice(0, historyLimit).map((c) => (
-              <button
-                key={c.id}
-                aria-current={c.id === convId ? true : undefined}
-                onClick={() => switchChat(c.id)}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-surface-2 aria-current:bg-brand/10"
-              >
-                <Icon name={c.origin ? "phone" : "message"} size={16} className="shrink-0 text-ink-3" />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">{c.title || "New chat"}</div>
-                  <div className="mt-0.5 truncate text-xs text-ink-3">
-                    {c.origin &&
-                      (c.origin.kind === "telegram" ? "Telegram" : "Discord") + " · " + c.origin.from + " · "}
-                    {relativeTime(c.updatedAt)}
-                  </div>
-                </div>
-                {chatDrafts(owner)?.has(c.id) && <span className="text-xs text-brand">Draft</span>}
-                {c.id === convId && <Icon name="check" className="shrink-0 text-brand" size={16} />}
-              </button>
-            ))}
-            {matches.length > historyLimit && (
-              <Button className="w-full" variant="ghost" onClick={() => setHistoryLimit((n) => n + 40)}>
-                Show more chats
-              </Button>
-            )}
-            {!matches.length && !unsent.length && (
-              <div role="status" className="py-8 text-center text-sm text-ink-3">
-                {query ? (
-                  <>
-                    <p>No chats found</p>
-                    <Button
-                      variant="ghost"
-                      className="mt-1 text-brand"
-                      onClick={() => {
-                        setHistoryQuery("");
-                        searchRef.current?.focus();
-                      }}
-                    >
-                      Clear search
-                    </Button>
-                  </>
-                ) : (
-                  "Your conversations will appear here."
-                )}
-              </div>
-            )}
-          </div>
-        </Modal>
+        <ChatHistory
+          owner={owner}
+          conversations={ownConversations}
+          thread={thread}
+          onOpen={switchChat}
+          onClose={() => setHistoryOpen(false)}
+        />
       )}
 
       {/* Thread */}
@@ -356,11 +244,7 @@ export function Chat(
             aria-haspopup="dialog"
             aria-expanded={historyOpen}
             className="h-9 px-3"
-            onClick={() => {
-              setHistoryQuery("");
-              setHistoryLimit(40);
-              setHistoryOpen(true);
-            }}
+            onClick={() => setHistoryOpen(true)}
           >
             History
           </Button>
@@ -392,43 +276,14 @@ export function Chat(
           )}
         >
           {messages.length === 0 ? (
-            <div className="mx-auto my-auto flex w-full max-w-sm flex-col items-center text-center">
-              <div className="flex justify-center">
-                {gap ? <BotStack agents={gap.agents} size={58} max={3} /> : <BotFace name={title} size={76} />}
-              </div>
-              <h3 className="mt-3 text-2xl font-semibold tracking-tight">{title}</h3>
-              {gap ? (
-                <p className="mt-3 text-sm text-ink-2">
-                  {agent
-                    ? `Message the group, or pick a teammate above to chat one-on-one.`
-                    : "Add a teammate to start chatting."}
-                </p>
-              ) : (
-                <p className="mt-0.5 text-[13px] text-ink-3">{agent?.role}</p>
-              )}
-              {!nobody && (
-                <div className="mt-5 grid w-full gap-2">
-                  {starterPrompts.map((prompt) => (
-                    <button
-                      key={prompt}
-                      onClick={() => {
-                        setDraft(draft.trim() ? draft.trimEnd() + "\n" + prompt : prompt);
-                        taRef.current?.focus();
-                      }}
-                      className="group flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-4 py-3 text-left text-sm text-ink-2 transition-colors hover:border-brand/60 hover:bg-surface-2 hover:text-ink"
-                    >
-                      {prompt}
-                      <Icon
-                        aria-hidden
-                        name="arrowRight"
-                        size={15}
-                        className="shrink-0 text-ink-3 group-hover:text-brand"
-                      />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <EmptyChat
+              gap={gap}
+              agent={agent}
+              onPrompt={(prompt) => {
+                setDraft(draft.trim() ? draft.trimEnd() + "\n" + prompt : prompt);
+                taRef.current?.focus();
+              }}
+            />
           ) : (
             <div className="mx-auto max-w-3xl space-y-6">
               {messages.length > visibleCount && (
@@ -444,76 +299,39 @@ export function Chat(
               )}
               {messages.slice(-visibleCount).map((m) =>
                 m.role === "user" ? (
-                  <div key={m.id} className="anim-rise flex justify-end">
-                    <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-sm border border-brand/15 bg-brand/10 px-4 py-3 text-[15px] leading-relaxed text-ink">
-                      {m.content}
-                    </div>
-                  </div>
+                  <UserMessage key={m.id} content={m.content} />
                 ) : (
-                  <div key={m.id} className="anim-rise flex gap-3">
-                    <BotFace name={author(m)?.name ?? title} size={26} className="mt-0.5" />
-                    <div className="min-w-0 flex-1 text-[13px] leading-relaxed">
-                      {gap && (
-                        <div className="mb-0.5 text-xs font-medium text-ink-2">
-                          {author(m)?.name ?? "Removed agent"}
-                        </div>
-                      )}
-                      {m.toolCalls && m.toolCalls.length > 0 && (
-                        <details className="mb-3 overflow-hidden rounded-xl border border-border">
-                          <summary className="cursor-pointer px-3 py-2 text-xs text-ink-3">
-                            {m.toolCalls.length} step{m.toolCalls.length === 1 ? "" : "s"} · View details
-                          </summary>
-                          {m.toolCalls.map((tc) => (
-                            <ToolRow key={tc.id} call={tc} />
-                          ))}
-                        </details>
-                      )}
-                      {m.content && <Markdown content={m.content} conversationId={convId} />}
-                      {m.pending && <LiveStatus calls={m.toolCalls} since={m.createdAt} writing={!!m.content} />}
-                      {m.error && (
-                        <div className="mt-2 space-y-2 rounded-xl border border-warn/25 bg-warn/5 p-3">
-                          <p className="text-sm text-ink">
-                            {recoveryMessage(m.error === "Stopped." ? "cancelled" : classifyError(m.error))}
-                          </p>
-                          {failure?.reply.id === m.id && !busy && (
-                            <div className="flex flex-wrap gap-2">
-                              {failure.retryable && (
-                                <Button variant="primary" onClick={retry}>
-                                  {retryNeedsConnection ? "Connect to retry" : "Try again"}
-                                </Button>
-                              )}
-                              {!draft.trim() && (
-                                <Button
-                                  variant="ghost"
-                                  onClick={() => {
-                                    setDraft(failure.request.content);
-                                    taRef.current?.focus();
-                                  }}
-                                >
-                                  {failure.retryable ? "Edit message" : "Copy request to draft"}
-                                </Button>
-                              )}
-                            </div>
+                  <AssistantMessage
+                    key={m.id}
+                    message={m}
+                    author={author(m)?.name}
+                    title={title}
+                    showAuthor={!!gap}
+                    conversationId={convId}
+                    recovery={
+                      failure?.reply.id === m.id &&
+                      !busy && (
+                        <div className="flex flex-wrap gap-2">
+                          {failure.retryable && (
+                            <Button variant="primary" onClick={retry}>
+                              {retryNeedsConnection ? "Connect to retry" : "Try again"}
+                            </Button>
                           )}
-                          {m.error !== "Stopped." && (
-                            <details className="text-xs text-ink-3">
-                              <summary className="cursor-pointer">Error details</summary>
-                              <p className="mt-1 whitespace-pre-wrap break-words">{m.error}</p>
-                            </details>
+                          {!draft.trim() && (
+                            <Button
+                              variant="ghost"
+                              onClick={() => {
+                                setDraft(failure.request.content);
+                                taRef.current?.focus();
+                              }}
+                            >
+                              {failure.retryable ? "Edit message" : "Copy request to draft"}
+                            </Button>
                           )}
                         </div>
-                      )}
-                      {m.usage && (
-                        <details className="mt-2 text-xs text-ink-3">
-                          <summary className="cursor-pointer">Usage</summary>
-                          <div className="mt-1 flex gap-2">
-                            <span>{fmtTokens(m.usage.inputTokens + m.usage.outputTokens)} tok</span>
-                            {m.usage.costUsd > 0 && <span>{fmtUsd(m.usage.costUsd)}</span>}
-                          </div>
-                        </details>
-                      )}
-                    </div>
-                  </div>
+                      )
+                    }
+                  />
                 ),
               )}
             </div>
@@ -536,68 +354,32 @@ export function Chat(
         {/* Composer */}
         <div className="px-3 pb-3 sm:px-6 sm:pb-4">
           <div className="relative mx-auto max-w-3xl">
-            <div className="relative flex items-end gap-2 rounded-2xl border border-border bg-surface p-2.5 shadow-sm transition-colors focus-within:border-brand/70 focus-within:ring-2 focus-within:ring-brand/10">
-              {!restricted && (
-                <button
-                  type="button"
-                  ref={actionButton}
-                  className="btn-ghost h-8 w-8 shrink-0 px-0"
-                  aria-label="Chat actions"
-                  title="Add a document, memory, or routine"
-                  disabled={nobody}
-                  onClick={() => {
-                    setSaved("");
-                    setAction("menu");
-                  }}
-                >
-                  <Icon name="plus" size={17} />
-                </button>
-              )}
-              <textarea
-                aria-label="Message"
-                ref={taRef}
-                value={draft}
-                rows={1}
-                placeholder={
-                  nobody
-                    ? "Add an agent to this pack first (Pack settings → Agents)"
-                    : streaming
-                      ? "Steer the running agent, or /btw to ask without interrupting…"
-                      : gap
-                        ? `Message ${gap.name}…`
-                        : `Message ${title}…`
-                }
-                disabled={nobody}
-                className="max-h-40 min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-[15px] outline-none placeholder:text-ink-3"
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    submit();
-                  }
-                }}
-              />
-              {streaming && draft.trim() && (
-                <button className="btn-primary h-8 w-8 px-0" onClick={submit} aria-label="Send while running">
-                  <Icon name="send" size={14} />
-                </button>
-              )}
-              {streaming ? (
-                <button className="btn-outline h-8 w-8 px-0 text-danger" onClick={stop} title="Stop" aria-label="Stop">
-                  <Icon name="stop" size={14} />
-                </button>
-              ) : (
-                <button
-                  className="btn-primary h-8 w-8 px-0"
-                  onClick={submit}
-                  disabled={!draft.trim() || busy || nobody}
-                  title="Send (Enter)"
-                  aria-label="Send"
-                >
-                  <Icon name="send" size={14} />
-                </button>
-              )}
-            </div>
+            <Composer
+              draft={draft}
+              onDraft={setDraft}
+              inputRef={taRef}
+              placeholder={
+                nobody
+                  ? "Add an agent to this pack first (Pack settings → Agents)"
+                  : streaming
+                    ? "Steer the running agent, or /btw to ask without interrupting…"
+                    : `Message ${title}…`
+              }
+              disabled={nobody}
+              busy={busy}
+              streaming={streaming}
+              onSubmit={submit}
+              onStop={stop}
+              actionsRef={actionButton}
+              onActions={
+                restricted
+                  ? undefined
+                  : () => {
+                      setSaved("");
+                      setActionsOpen(true);
+                    }
+              }
+            />
             {runningElsewhere && (
               <p role="status" className="mt-2 text-sm text-ink-2">
                 Finish or stop the running reply in your other chat first.
@@ -658,35 +440,20 @@ export function Chat(
           </div>
         </div>
       </div>
-      {action === "menu" && (
-        <Modal open onClose={closeAction} title="Chat actions" width={400}>
-          <div className="grid gap-2">
-            <Button icon="book" className="justify-start" onClick={() => setAction("document")}>
-              Add a document
-            </Button>
-            <Button icon="plus" className="justify-start" onClick={() => setAction("memory")}>
-              Remember something
-            </Button>
-            {!restricted && (
-              <Button icon="clock" className="justify-start" onClick={() => setAction("routine")}>
-                Schedule a routine
-              </Button>
-            )}
-          </div>
-        </Modal>
-      )}
-      {action === "document" && (
-        <AddDocumentDialog {...knowledgeTarget} onSave={() => setSaved("Document added.")} onClose={closeAction} />
-      )}
-      {action === "memory" && (
-        <AddMemoryDialog {...knowledgeTarget} onSave={() => setSaved("Memory saved.")} onClose={closeAction} />
-      )}
-      {action === "routine" && (
-        <RoutineDialog
+      {actionsOpen && (
+        <ChatActions
+          audience={
+            gap
+              ? { gapId: gap.id, audience: `everyone in ${gap.name}` }
+              : { agentId: target.agent.id, audience: target.agent.name }
+          }
           agentId={agent?.id}
           gapId={gap?.id}
-          onSave={() => setSaved("Routine scheduled.")}
-          onClose={closeAction}
+          onSaved={setSaved}
+          onClose={() => {
+            setActionsOpen(false);
+            requestAnimationFrame(() => actionButton.current?.focus());
+          }}
         />
       )}
       {connection && (
@@ -701,77 +468,5 @@ export function Chat(
         />
       )}
     </div>
-  );
-}
-
-/**
- * What a reply is doing right now, in words, with how long it has taken:
- * "Searching the web: history of Greece · 0:12". Replaces a bare spinner,
- * which on a long research run looked exactly like a hang.
- */
-function LiveStatus({ calls = [], since, writing }: { calls?: ToolCall[]; since: number; writing: boolean }) {
-  const now = useNow(1000);
-  const running = [...calls].reverse().find((c) => c.status === "running");
-  let label = writing ? "Writing" : calls.length ? "Thinking about what it found" : "Thinking";
-  if (running) {
-    const step = describeStep(running.name, running.input);
-    label = step.showDetailWhileRunning && step.detail ? `${step.active}: ${step.detail}` : step.active;
-  }
-  return (
-    <div className="mt-1.5 flex min-w-0 items-center gap-2 text-xs text-ink-3">
-      <span aria-hidden className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-brand" />
-      <span role="status" aria-live="polite" className="min-w-0 truncate">
-        {label}…
-      </span>
-      <span aria-hidden className="num shrink-0">
-        {elapsed(now - since)}
-      </span>
-    </div>
-  );
-}
-
-function ToolRow({ call }: { call: ToolCall }) {
-  const step = describeStep(call.name, call.input, call.output);
-  // The detail appears once the call settles if the step is a machine action:
-  // while it runs, an approval dialog shows the very same command.
-  const detail = call.status !== "running" || step.showDetailWhileRunning ? step.detail : "";
-  const icon =
-    call.status === "running" ? (
-      <Spinner size={12} />
-    ) : (
-      <Icon
-        name={call.status === "error" ? "x" : "check"}
-        size={12}
-        className={call.status === "error" ? "text-danger" : "text-success"}
-      />
-    );
-  const head = (
-    <>
-      <span className="grid w-3 shrink-0 place-items-center">{icon}</span>
-      <span className="shrink-0 text-ink-2" title={call.name}>
-        {call.status === "running" ? step.active : step.done}
-      </span>
-      {detail && <span className="min-w-0 truncate text-ink-3">{detail.slice(0, 200)}</span>}
-    </>
-  );
-  if (!call.output) {
-    return (
-      <div className="flex items-center gap-2 border-b border-border px-2.5 py-1.5 text-xs last:border-b-0">{head}</div>
-    );
-  }
-  return (
-    <details className="group border-b border-border text-xs last:border-b-0">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-2.5 py-1.5 hover:bg-surface-2/50 [&::-webkit-details-marker]:hidden">
-        {head}
-        <Icon
-          name="chevron"
-          size={12}
-          className="ml-auto shrink-0 text-ink-3 transition-transform group-open:rotate-90"
-        />
-      </summary>
-      <pre className="max-h-48 overflow-auto whitespace-pre-wrap border-t border-border bg-bg/60 px-2.5 py-2 font-mono text-[11px] text-ink-3">
-        {call.output.slice(0, 1500)}
-      </pre>
-    </details>
   );
 }

@@ -18,9 +18,7 @@
 //! The endpoint listens on loopback only and every request must carry a
 //! per-launch bearer secret, so another local process cannot drive it.
 
-use std::collections::hash_map::RandomState;
 use std::collections::HashMap;
-use std::hash::{BuildHasher, Hasher};
 use std::io::Read;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
@@ -68,21 +66,16 @@ pub struct BridgeCall {
     args: Value,
 }
 
-/// 128 bits from two randomly-keyed SipHash states — the std library seeds
-/// each `RandomState` from the OS RNG, which is plenty for a loopback bearer.
-fn random_secret() -> String {
-    let mut out = String::new();
-    for _ in 0..2 {
-        let mut h = RandomState::new().build_hasher();
-        h.write_u64(std::process::id() as u64);
-        out.push_str(&format!("{:016x}", h.finish()));
-    }
-    out
+/// 256 bits from the OS. Without them there is no bridge rather than a guessable one.
+fn random_secret() -> Option<String> {
+    let mut random = [0u8; 32];
+    getrandom::fill(&mut random).ok()?;
+    Some(random.iter().map(|b| format!("{b:02x}")).collect())
 }
 
 impl BridgeState {
     /// Bind the loopback server and start serving. Returns a disabled bridge
-    /// (port 0) if binding fails, so the app still launches without it.
+    /// (port 0) if that fails, so the app still launches without it.
     pub fn start(app: tauri::AppHandle) -> Self {
         Self::start_with(Arc::new(move |_inner, call| {
             let _ = app.emit("bridge://call", call);
@@ -90,10 +83,13 @@ impl BridgeState {
     }
 
     fn start_with(emit: Emit) -> Self {
-        let secret = random_secret();
         let inner = Arc::new(Inner::default());
-        let Ok(server) = tiny_http::Server::http("127.0.0.1:0") else {
-            return Self { port: 0, secret, inner };
+        let (Some(secret), Ok(server)) = (random_secret(), tiny_http::Server::http("127.0.0.1:0")) else {
+            return Self {
+                port: 0,
+                secret: String::new(),
+                inner,
+            };
         };
         let port = server.server_addr().to_ip().map(|a| a.port()).unwrap_or(0);
         let server = Arc::new(server);
@@ -136,6 +132,8 @@ impl BridgeState {
             .unwrap()
             .retain(|_, (owner, _)| owner != run_id);
     }
+
+    /// Whether a call of this run is still waiting for an answer.
     pub fn waiting(&self, run_id: &str) -> bool {
         self.inner
             .pending
@@ -431,8 +429,8 @@ mod tests {
 
     #[test]
     fn secrets_are_long_and_differ_per_launch() {
-        let (a, b) = (random_secret(), random_secret());
-        assert_eq!(a.len(), 32);
+        let (a, b) = (random_secret().unwrap(), random_secret().unwrap());
+        assert_eq!(a.len(), 64);
         assert_ne!(a, b);
     }
 
@@ -497,7 +495,7 @@ mod tests {
         let _ = std::fs::remove_file(&marker);
 
         let mut cmd = Command::new("claude");
-        crate::claude_code::apply_shell_env(&mut cmd);
+        crate::env::apply_shell_env(&mut cmd);
         let out = cmd
             .arg("-p")
             .arg(format!(

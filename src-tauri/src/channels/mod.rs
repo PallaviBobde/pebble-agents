@@ -70,16 +70,17 @@ fn redact(err: impl std::fmt::Display, token: &str) -> String {
 
 /// Telegram caps a message at 4096 UTF-16 units and Discord at 2000 chars; a
 /// long agent reply over either limit used to fail outright. Split on line
-/// breaks where possible, hard-cut otherwise, and never inside a char.
-pub fn chunk_text(text: &str, max_chars: usize) -> Vec<String> {
+/// breaks where possible, hard-cut otherwise, and never inside a char. Lengths
+/// are UTF-16 units, the stricter of the two counts.
+pub fn chunk_text(text: &str, max_units: usize) -> Vec<String> {
     let text = if text.trim().is_empty() { "…" } else { text };
     let mut chunks = Vec::new();
     let mut current = String::new();
     let mut current_len = 0usize;
 
     for line in text.split_inclusive('\n') {
-        let line_len = line.chars().count();
-        if current_len + line_len <= max_chars {
+        let line_len = line.encode_utf16().count();
+        if current_len + line_len <= max_units {
             current.push_str(line);
             current_len += line_len;
             continue;
@@ -91,12 +92,12 @@ pub fn chunk_text(text: &str, max_chars: usize) -> Vec<String> {
         let mut buf = String::new();
         let mut n = 0;
         for ch in line.chars() {
-            if n == max_chars {
+            if n + ch.len_utf16() > max_units {
                 chunks.push(std::mem::take(&mut buf));
                 n = 0;
             }
             buf.push(ch);
-            n += 1;
+            n += ch.len_utf16();
         }
         current = buf;
         current_len = n;
@@ -187,6 +188,12 @@ mod tests {
         let chunks = chunk_text(&s, 40);
         assert_eq!(chunks.len(), 3);
         assert_eq!(chunks.concat(), s);
+
+        // An emoji is one char but two of Telegram's units.
+        let emoji = "😀".repeat(50);
+        let chunks = chunk_text(&emoji, 41);
+        assert!(chunks.iter().all(|c| c.encode_utf16().count() <= 41));
+        assert_eq!(chunks.concat(), emoji);
     }
 
     #[test]

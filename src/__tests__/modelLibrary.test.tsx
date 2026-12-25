@@ -3,13 +3,14 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { invoke, isDesktop } from "@/lib/platform";
-import { activateLocal, completeModel, endpoint, maintainLibrary } from "@/lib/modelLibrary";
+import { activateLocal, maintainLibrary } from "@/lib/models/library";
+import { completeModel, endpoint } from "@/lib/models/completion";
 import { useSettings } from "@/stores/settings";
 import { ModelsSection } from "@/views/settings/ModelsSection";
 import { VideoModels } from "@/views/settings/VideoModels";
-import { saveVideo } from "@/lib/saveFile";
+import { saveVideo } from "@/lib/platform/saveFile";
 vi.mock("@/lib/platform", () => ({ isDesktop: vi.fn(() => true), invoke: vi.fn(), openExternal: vi.fn() }));
-vi.mock("@/lib/saveFile", () => ({ saveVideo: vi.fn(async () => true) }));
+vi.mock("@/lib/platform/saveFile", () => ({ saveVideo: vi.fn(async () => true) }));
 const mock = vi.mocked(invoke);
 const model = "llama3.2:1b";
 const cloud = { kind: "cloud" as const, base: "https://example.org/v1", key: "token", model: "chat" };
@@ -137,7 +138,7 @@ it("shows a RAM and CPU sample plus measured benchmark scores", async () => {
   expect(await screen.findByText(/1 of 3 correct/)).toBeVisible();
 });
 it("routes coding only to verified installed local models", async () => {
-  const lib = await import("@/lib/modelLibrary");
+  const lib = await import("@/lib/models/library");
   const local = { kind: "local" as const, model };
   const coder = "qwen2.5-coder:3b";
   mock.mockResolvedValue({ ...listing, models: [{ id: coder, installed: true }] });

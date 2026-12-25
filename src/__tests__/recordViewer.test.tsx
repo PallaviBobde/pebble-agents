@@ -2,10 +2,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 
 const readPiece = vi.fn();
-vi.mock("@/lib/record", () => ({ readPiece: (...a: unknown[]) => readPiece(...a) }));
+vi.mock("@/lib/history/record", () => ({ readPiece: (...a: unknown[]) => readPiece(...a) }));
 
 import { RecordViewer } from "@/components/RecordViewer";
-import { recordHref } from "@/lib/recordLink";
+import { recordHref } from "@/lib/history/recordLink";
 
 beforeEach(() => readPiece.mockReset());
 
@@ -27,11 +27,11 @@ describe("RecordViewer", () => {
     expect(screen.getByText("Record gone")).toBeTruthy();
   });
 
-  it("focuses the close button so the dialog is reachable from the keyboard", async () => {
+  it("moves focus into the dialog so is reachable from the keyboard", async () => {
     readPiece.mockResolvedValue({ id: "rec-1", kind: "tool_result", text: "x", bytes: 1 });
     render(<RecordViewer href={recordHref("chat-1", "rec-1")} onClose={() => {}} />);
 
-    await waitFor(() => expect(document.activeElement?.textContent).toBe("Close"));
+    await waitFor(() => expect(screen.getByRole("dialog")).toContainElement(document.activeElement as HTMLElement));
   });
 
   it("closes on Escape", () => {

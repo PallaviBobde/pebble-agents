@@ -5,7 +5,7 @@ import { more, primary, settings, tools, workspace, type Destination } from "./w
 import { useGaps } from "@/stores/gaps";
 import { useSettings } from "@/stores/settings";
 import { useConversations } from "@/stores/conversations";
-import { conversationPath } from "@/lib/destinations";
+import { conversationPath } from "@/lib/ui/destinations";
 
 const destinations: Destination[] = [
   ...primary,

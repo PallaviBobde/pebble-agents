@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { ConfirmOptions } from "@/components/Confirm";
+import type { ConfirmOptions } from "@/lib/security/approval";
 
 export interface DialogApi {
   confirm: (opts: ConfirmOptions) => Promise<boolean>;

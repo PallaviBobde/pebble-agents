@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useGaps } from "@/stores/gaps";
-import { MODELS, type Agent } from "@/types/domain";
+import type { Agent } from "@/types/domain";
+import { MODELS } from "@/lib/models/catalog";
 import { Button, Card, CardHeader, Field } from "@/components/ui";
-import { isRestricted } from "@/lib/agentPermissions";
-import { supportsSampling } from "@/lib/aiConfig";
+import { isRestricted } from "@/lib/security/agentPermissions";
+import { supportsSampling } from "@/lib/models/aiConfig";
 
 const MAX_TOKENS = { min: 256, max: 8192, step: 256 };
 

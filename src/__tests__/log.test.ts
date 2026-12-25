@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { clearLogs, exportLogs, logEntries, logger, redact, redactText } from "@/lib/log";
+import { clearLogs, exportLogs, logEntries, logger, redact, redactText } from "@/lib/platform/log";
 
 describe("log redaction", () => {
   it("masks secrets by key name, whatever the value looks like", () => {

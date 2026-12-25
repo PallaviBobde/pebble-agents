@@ -1,9 +1,9 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { deferredStorage } from "@/lib/persistStorage";
+import { deferredStorage } from "@/lib/platform/persistStorage";
 import { nanoid } from "nanoid";
 import type { Routine } from "@/types/domain";
-import { nextRun } from "@/lib/cron";
+import { nextRun } from "@/lib/shared/cron";
 
 interface RoutineStore {
   routines: Routine[];

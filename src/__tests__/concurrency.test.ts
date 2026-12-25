@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { resetStores } from "@/test/reset";
-import { runAgentTurn, runAgentHeadless } from "@/lib/agentRun";
-import { createSteerQueue } from "@/lib/steer";
+import { runAgentTurn, runAgentHeadless } from "@/lib/engine/agentRun";
+import { createSteerQueue } from "@/lib/engine/steer";
 import { sseResponse, textTurn, toolTurn } from "@/test/mockClaude";
 import { useSettings } from "@/stores/settings";
 import { useGaps } from "@/stores/gaps";

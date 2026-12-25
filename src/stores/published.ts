@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { deferredStorage } from "@/lib/persistStorage";
+import { deferredStorage } from "@/lib/platform/persistStorage";
 import type { Gap, MarketplaceListing } from "@/types/domain";
-import { stripSecrets } from "@/lib/gapfile";
+import { stripSecrets } from "@/lib/packs/gapfile";
 
 /**
  * GAPs the user has published. Local-first: "publishing" lists the GAP in your

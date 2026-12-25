@@ -127,17 +127,18 @@ can also manage your connection under **Settings → Connection**.
 
 ```
 src/
-  views/        screens (Workbench, Agents, Packs, Knowledge, Activity, …)
-  components/    Shell, UI primitives, Markdown, icons
-  stores/        Zustand stores (gaps, memory, conversations, runs, …)
-  lib/           Claude client, Claude Code runtime, MCP config, knowledge,
-                 .gap import/export, seed
-  hooks/         useChat / useClaudeCode orchestration
-  types/         domain model (Gap, Agent, McpServer, …)
-src-tauri/       Rust shell: Claude Code bridge (detect / install / run),
-                 Forge tool bridge (loopback MCP server), Telegram/Discord
-                 bots, desktop control, PTY terminal, HTTP proxy
+  types/        domain model
+  lib/          product logic, one folder per module (engine, tools, security, …)
+  stores/       Zustand stores, persisted locally
+  hooks/        React around lib and stores
+  components/   shared UI
+  views/        screens
+src-tauri/      Rust shell: CLI runs, tool bridge, phone bots, desktop control,
+                shell, local models, SQLite record
 ```
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the modules, their boundaries and how a
+turn runs.
 
 ## Features
 
@@ -148,15 +149,13 @@ model, prompt, skills (built-in abilities and connected services), and
 is edited in two places.
 
 - **Workbench** — what's live, what ran, what it cost, and what's left to set up
+- **Office** — your team, live, in 3D. Every pack has a room. Agents play when
+  they are free, run to their desk when they get work, meet at the table when
+  they help each other, raise a hand when they need your OK and nap when
+  paused. Click one to walk over, see its steps and talk. It shows only what is
+  really happening
 - **Agents** — every pack, each with a dropdown of its agents. Every agent
-  has its own small robot face, drawn from its name (the same face
-  everywhere, including the builder's preview); a pack shows its team's
-  faces side by side. In a chat the agent appears as a little full-body bot
-  that acts out what it's doing: it plays while idle (waves, hops, toddles,
-  hangs from a bar), thinks while working on a reply, bobs while the reply
-  streams in, and sleeps (z's, a drool drop) when paused. In a pack chat,
-  teammates being asked think alongside. All of it holds still for reduced
-  motion. Click a pack
+  is a 3D character of its own, the same everywhere. Click a pack
   to talk to the whole pack (see *Pack chat* below); click an agent to talk
   to that agent alone. An agent's own page has chat (streaming, tool-use
   loop, live progress), setup (prompt, model, runtime), skills and connected

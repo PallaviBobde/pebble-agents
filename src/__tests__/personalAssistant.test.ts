@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { runAgentHeadless, runAgentTurn } from "@/lib/agentRun";
-import { setApprover } from "@/lib/approval";
-import { exportGap, parseGapFile } from "@/lib/gapfile";
-import { recordRun } from "@/lib/runner";
-import { marketplaceCatalog } from "@/lib/seed";
+import { runAgentHeadless, runAgentTurn } from "@/lib/engine/agentRun";
+import { setApprover } from "@/lib/security/approval";
+import { exportGap, parseGapFile } from "@/lib/packs/gapfile";
+import { recordRun } from "@/lib/engine/runner";
+import { marketplaceCatalog } from "@/lib/packs/seed";
 import { useGaps } from "@/stores/gaps";
 import { useMemory } from "@/stores/memory";
 import { useRoutines } from "@/stores/routines";
@@ -13,7 +13,7 @@ import { resetStores } from "@/test/reset";
 import type { Agent } from "@/types/domain";
 
 const streamClaudeCode = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/claudeCode", () => ({ streamClaudeCode }));
+vi.mock("@/lib/cli/claudeCode", () => ({ streamClaudeCode }));
 
 const result = { text: "Your three priorities for today.", inputTokens: 20, outputTokens: 8, costUsd: 0 };
 let agent: Agent;

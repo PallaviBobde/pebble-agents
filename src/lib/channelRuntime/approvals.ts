@@ -5,8 +5,8 @@
  * proposed after the turn read outside content asks again regardless.
  */
 import { nanoid } from "nanoid";
-import { UNTRUSTED_WARNING, type ApprovalRequest, type ApprovalResult, type ChannelRef } from "../approval";
-import { errorMessage } from "../runError";
+import { UNTRUSTED_WARNING, type ApprovalRequest, type ApprovalResult, type ChannelRef } from "@/lib/security/approval";
+import { errorMessage } from "@/lib/shared/runError";
 import { chatKeyOf, quiet, rt, sendText, updateText } from "./send";
 
 export const TRUST_MS = 15 * 60_000;
@@ -190,6 +190,9 @@ export function typedAnswer(ref: ChannelRef, text: string): boolean {
   const newest = mine[mine.length - 1];
   if (!newest) return false;
   // Explicit IDs keep unrelated Discord messages from authorizing work.
-  if (ref.kind === "discord" || newest[1].fresh) return true;
+  if (ref.kind === "discord" || newest[1].fresh) {
+    quiet(sendText(ref, `To answer "${newest[1].title}", send approve ${newest[0]} or deny ${newest[0]}.`));
+    return true;
+  }
   return settle(newest[0], decision);
 }

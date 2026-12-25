@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { streamMessage } from "@/lib/claude";
+import { streamMessage } from "@/lib/models/claude";
 import { textTurn } from "@/test/mockClaude";
 
 /** A non-2xx response, shaped like the bits `postStream` actually touches. */

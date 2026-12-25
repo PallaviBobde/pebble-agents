@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { buildTools } from "@/lib/tools";
-import { setApprover } from "@/lib/approval";
+import { setApprover } from "@/lib/security/approval";
 import type { Agent, Skill } from "@/types/domain";
 
 const skill = (kind: Skill["kind"]): Skill => ({ id: kind, name: kind, description: "", kind, enabled: true });

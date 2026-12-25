@@ -1,7 +1,7 @@
 import { useGitHubPermissions, type GitHubGrant } from "@/stores/githubPermissions";
 import { useGaps } from "@/stores/gaps";
 import { channelKey } from "@/stores/channelRuntime";
-import { httpFetch, HttpApprovalError, type HttpPrompt } from "../http";
+import { httpFetch, HttpApprovalError, type HttpPrompt } from "@/lib/security/http";
 import type { ClientTool, ToolContext, ToolInput } from "./types";
 
 const REPOSITORY = /^[\w-]+\/[\w.-]+$/;

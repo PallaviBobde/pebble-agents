@@ -3,14 +3,14 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { ChatMessage, Gap } from "@/types/domain";
-import * as agentRun from "@/lib/agentRun";
-import { catchUp } from "@/lib/agentRun";
-import { MAX_ASKS, mentioned, pickAgent, runPackTurn, teamFor, teammateTool } from "@/lib/pack";
-import { approve, newTurn, setApprover } from "@/lib/approval";
-import { groupRuns } from "@/lib/runGroups";
+import * as agentRun from "@/lib/engine/agentRun";
+import { catchUp } from "@/lib/history/context";
+import { MAX_ASKS, mentioned, pickAgent, runPackTurn, teamFor, teammateTool } from "@/lib/engine/packTurn";
+import { approve, newTurn, setApprover } from "@/lib/security/approval";
+import { groupRuns } from "@/lib/ui/runGroups";
 import { rememberTool } from "@/lib/tools/memory";
 import { useMemory } from "@/stores/memory";
-import { normalizeGap } from "@/lib/gapSchema";
+import { normalizeGap } from "@/lib/packs/gapSchema";
 import type { Run } from "@/types/domain";
 import { AgentsView } from "@/views/Agents";
 import { PackChatView } from "@/views/PackChat";
@@ -23,8 +23,8 @@ import { useSettings } from "@/stores/settings";
 import { useRuns } from "@/stores/runs";
 
 // Pass-through by default; individual tests stub a teammate's result.
-vi.mock("@/lib/agentRun", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@/lib/agentRun")>();
+vi.mock("@/lib/engine/agentRun", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/engine/agentRun")>();
   return { ...real, runAgentTurn: vi.fn(real.runAgentTurn) };
 });
 
@@ -323,7 +323,7 @@ describe("pack and agent knowledge", () => {
       bytes: 27,
     });
     const convId = useConversations.getState().newConversation(byName(gap, "Writer").id);
-    const { runConversationTurn } = await import("@/lib/conversationTurn");
+    const { runConversationTurn } = await import("@/lib/engine/conversationTurn");
     await runConversationTurn(byName(gap, "Writer"), convId, "What is our tone?", { trigger: "chat" });
     // Document search may fetch its embedding model first; find the Claude request.
     const claudeCall = spy.mock.calls.findIndex((c) => String(c[0]).includes("/v1/messages"));
@@ -410,7 +410,7 @@ describe("speed", () => {
     const gap = makePack();
     const lead = byName(gap, "Lead");
     const run = vi.mocked(agentRun.runAgentTurn);
-    const real = (await vi.importActual<typeof import("@/lib/agentRun")>("@/lib/agentRun")).runAgentTurn;
+    const real = (await vi.importActual<typeof import("@/lib/engine/agentRun")>("@/lib/engine/agentRun")).runAgentTurn;
     let started = 0;
     let release!: () => void;
     const bothStarted = new Promise<void>((r) => (release = r));

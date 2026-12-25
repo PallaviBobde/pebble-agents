@@ -9,7 +9,7 @@ const invoke = vi.hoisted(() => vi.fn());
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 
-const { compressHistory } = await import("@/lib/compress");
+const { compressHistory } = await import("@/lib/history/compress");
 beforeEach(() => {
   invoke.mockReset();
   (window as any).__TAURI_INTERNALS__ = {};
@@ -35,8 +35,8 @@ it("two turns append distinct pieces under one conversation and replay a steer o
   const { useConversations } = await import("@/stores/conversations");
   const { useSettings } = await import("@/stores/settings");
   const { useGaps } = await import("@/stores/gaps");
-  const { createSteerQueue } = await import("@/lib/steer");
-  const { runConversationTurn } = await import("@/lib/conversationTurn");
+  const { createSteerQueue } = await import("@/lib/engine/steer");
+  const { runConversationTurn } = await import("@/lib/engine/conversationTurn");
   const { mockStreamingFetch, textTurn } = await import("@/test/mockClaude");
   const gap = useGaps.getState().createGap({ name: "P", description: "" });
   const agent = useGaps.getState().addAgent(gap.id, { name: "A", role: "Helper" });

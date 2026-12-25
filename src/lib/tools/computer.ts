@@ -5,14 +5,13 @@
  * never act on an unattended computer. Scrolling alone is harmless enough to
  * go unasked.
  */
-import { isDesktop } from "../platform";
-import { errorMessage } from "../runError";
-import { nativeApproval, type ChannelRef } from "../approval";
-import { ask, native, plural, refusal, str } from "./shared";
+import { invoke, isDesktop } from "@/lib/platform";
+import { errorMessage } from "@/lib/shared/runError";
+import { nativeApproval, preview, type ChannelRef } from "@/lib/security/approval";
+import { ask, plural, refusal, str } from "./shared";
 import type { ClientTool } from "./types";
 
 const DESKTOP_ONLY = "Error: desktop control is only available in the desktop app.";
-const TYPE_PREVIEW_CHARS = 400;
 const DEFAULT_SCROLL_LINES = 5;
 
 export const shellTool: ClientTool = {
@@ -42,7 +41,6 @@ export const shellTool: ClientTool = {
     const ok = await ask(ctx, "Run a command on your computer?", `${purpose}${command}${cwd ? `\n\nin ${cwd}` : ""}`);
     if (ok !== "ok") return refusal(ok, "command");
 
-    const { invoke } = await import("@tauri-apps/api/core");
     const approval = await nativeApproval({ kind: "shell", command, cwd }, ctx.signal);
     const id = `sh-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const cancel = () => void invoke("shell_cancel", { id })?.catch?.(() => {});
@@ -91,7 +89,7 @@ export const writeFileTool: ClientTool = {
     const ok = await ask(
       ctx,
       "Write a file on your computer?",
-      `${path}\n\n${plural(content.length, "character")}. Any existing file at this path is replaced.`,
+      `${path}\n\n${plural(content.length, "character")}. Any existing file at this path is replaced.\n\n${preview(content)}`,
     );
     if (ok !== "ok") return refusal(ok, "write");
 
@@ -134,7 +132,6 @@ export const sendFileTool: ClientTool = {
     if (ok !== "ok") return refusal(ok, "send");
 
     try {
-      const { invoke } = await import("@tauri-apps/api/core");
       const { token, chatId, kind } = ctx.channel;
       if (kind === "discord") {
         await invoke("discord_send_file", { token, channelId: chatId, path });
@@ -151,9 +148,9 @@ export const sendFileTool: ClientTool = {
 /** Post an image to a channel conversation (a photo on Telegram, an attachment on Discord). */
 export async function sendImageToChannel(channel: ChannelRef, path: string, caption: string): Promise<void> {
   if (channel.kind === "telegram") {
-    await native("telegram_send_photo", { token: channel.token, chatId: channel.chatId, path, caption });
+    await invoke("telegram_send_photo", { token: channel.token, chatId: channel.chatId, path, caption });
   } else {
-    await native("discord_send_file", { token: channel.token, channelId: channel.chatId, path });
+    await invoke("discord_send_file", { token: channel.token, channelId: channel.chatId, path });
   }
 }
 
@@ -183,7 +180,7 @@ export const screenshotTool: ClientTool = {
     );
     if (ok !== "ok") return refusal(ok, "screenshot");
     try {
-      const shot = await native<{ path: string; base64: string; width: number; height: number }>("screen_capture");
+      const shot = await invoke<{ path: string; base64: string; width: number; height: number }>("screen_capture");
       if (channel) await sendImageToChannel(channel, shot.path, "Your screen");
       return {
         text: `Screenshot ${shot.width}×${shot.height}px${channel ? ", also sent to the user" : ""}. Coordinates for click and scroll are in these pixels.`,
@@ -224,7 +221,7 @@ export const clickTool: ClientTool = {
     );
     if (ok !== "ok") return refusal(ok, "click");
     try {
-      await native("input_click", {
+      await invoke("input_click", {
         x,
         y,
         button: input.button === "right" ? "right" : "left",
@@ -251,11 +248,10 @@ export const typeTool: ClientTool = {
     if (!isDesktop()) return DESKTOP_ONLY;
     const text = String(input.text ?? "");
     if (!text) return "Error: no text given.";
-    const preview = text.length > TYPE_PREVIEW_CHARS ? `${text.slice(0, TYPE_PREVIEW_CHARS)}…` : text;
-    const ok = await ask(ctx, "Type on your computer?", preview);
+    const ok = await ask(ctx, "Type on your computer?", preview(text));
     if (ok !== "ok") return refusal(ok, "typing");
     try {
-      await native("input_type", { text });
+      await invoke("input_type", { text });
       return `Typed ${plural(text.length, "character")}.`;
     } catch (e) {
       return `Error typing: ${errorMessage(e)}`;
@@ -286,7 +282,7 @@ export const keyTool: ClientTool = {
     const ok = await ask(ctx, "Press keys on your computer?", keys);
     if (ok !== "ok") return refusal(ok, "key press");
     try {
-      await native("input_key", { combo: keys });
+      await invoke("input_key", { combo: keys });
       return `Pressed ${keys}.`;
     } catch (e) {
       return `Error pressing ${keys}: ${errorMessage(e)}`;
@@ -311,7 +307,7 @@ export const scrollTool: ClientTool = {
   run: async (input) => {
     if (!isDesktop()) return DESKTOP_ONLY;
     try {
-      await native("input_scroll", {
+      await invoke("input_scroll", {
         x: Number(input.x),
         y: Number(input.y),
         amount: Math.round(Number(input.amount ?? DEFAULT_SCROLL_LINES)),

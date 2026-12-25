@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { Badge, Button, Card, CardHeader } from "@/components/ui";
 import { useClaudeCode } from "@/hooks/useClaudeCode";
 import { useSettings } from "@/stores/settings";
-import { detectCodex } from "@/lib/claudeCode";
+import { detectCodex } from "@/lib/cli/claudeCode";
 
 /** One selectable runtime: title, blurb, status badge and a radio mark. */
 function Choice({

@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { resetStores } from "@/test/reset";
-import { streamMessage } from "@/lib/claude";
-import { pruneImages, runAgentHeadless, runAgentTurn } from "@/lib/agentRun";
+import { streamMessage } from "@/lib/models/claude";
+import { runAgentHeadless, runAgentTurn } from "@/lib/engine/agentRun";
+import { pruneImages } from "@/lib/engine/loop";
 import { buildTools } from "@/lib/tools";
 import { mockStreamingFetch, textTurn, toolTurn } from "@/test/mockClaude";
 import { useSettings } from "@/stores/settings";

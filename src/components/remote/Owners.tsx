@@ -6,7 +6,7 @@ import { Icon } from "@/components/Icon";
 import { useDialog } from "@/hooks/useDialog";
 import { useChannelRuntime, channelKey } from "@/stores/channelRuntime";
 import { cancelPairing, removeOwner, startPairing } from "@/lib/channelRuntime";
-import { relativeTime } from "@/lib/format";
+import { relativeTime } from "@/lib/shared/format";
 
 /** Paired phones, and pairing a new one. */
 export function Owners({

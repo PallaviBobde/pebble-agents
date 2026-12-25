@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { detectClaudeCode, installClaudeCode, type ClaudeCodeInfo } from "@/lib/claudeCode";
+import { detectClaudeCode, installClaudeCode, type ClaudeCodeInfo } from "@/lib/cli/claudeCode";
 import { isDesktop } from "@/lib/platform";
 import { useSettings } from "@/stores/settings";
-import { errorMessage } from "@/lib/runError";
+import { errorMessage } from "@/lib/shared/runError";
 
 /**
  * Claude Code connection state. Detection runs on mount without changing the selected runtime. `install()` covers the

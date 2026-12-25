@@ -3,56 +3,16 @@
 //! Distinct from `pty.rs`, which drives the interactive terminal the user types
 //! into. This runs a single command to completion and hands back its output, so
 //! an agent can act on the machine. Every call is gated by an approval prompt on
-//! the frontend (see `lib/approval.ts`) — nothing reaches here unapproved.
+//! the frontend (see `lib/security/approval.ts`) — nothing reaches here unapproved.
 
-use std::collections::HashMap;
 use std::io::Read;
 use std::process::{Command, Stdio};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
-/// Where a command with a caller-supplied id is, so Stop can always reach it.
-///
-/// A Stop can land before the process exists: the first command after launch
-/// waits on the login-shell environment capture, and a quick Stop raced it and
-/// was dropped, leaving the command to run to completion. An early Stop is
-/// therefore recorded and applied the moment the process is spawned.
-enum Slot {
-    /// Requested, not spawned yet.
-    Starting,
-    /// Running; pid of the process-group leader (the shell), whose whole group is signalled.
-    Running(u32),
-    /// Stopped before it was spawned.
-    Cancelled,
-}
-
-fn running() -> &'static Mutex<HashMap<String, Slot>> {
-    static RUNNING: OnceLock<Mutex<HashMap<String, Slot>>> = OnceLock::new();
-    RUNNING.get_or_init(Default::default)
-}
-
-/// Signal a command's whole process group: TERM now, KILL if still alive after 2s.
-fn kill_group(pid: u32) {
-    #[cfg(unix)]
-    {
-        // `--` before the negative id: macOS's kill reads `-<pid>` as a
-        // process group either way, but Linux's takes it for an option and
-        // fails, so Stop silently did nothing there.
-        let _ = Command::new("kill").args(["-TERM", "--", &format!("-{pid}")]).status();
-        std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_secs(2));
-            let _ = Command::new("kill").args(["-KILL", "--", &format!("-{pid}")]).status();
-        });
-    }
-    #[cfg(windows)]
-    {
-        let _ = Command::new("taskkill")
-            .args(["/T", "/F", "/PID", &pid.to_string()])
-            .status();
-    }
-}
+use crate::process::{kill_group, own_group, Tracked};
 
 fn stopped_before_start() -> ShellOutput {
     ShellOutput {
@@ -70,6 +30,10 @@ const MAX_STREAM_BYTES: usize = 24_000;
 /// `/bin/sh -c` has no built-in `timeout(1)` equivalent across platforms; this
 /// is the only place the limit can be enforced reliably.
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(15 * 60);
+
+/// How long to keep reading after the shell itself exits. `server &` leaves a
+/// child holding the pipes open, so waiting for EOF would never return.
+const PIPE_GRACE: Duration = Duration::from_secs(2);
 
 #[derive(Serialize)]
 pub struct ShellOutput {
@@ -94,16 +58,17 @@ fn truncate(mut s: String) -> String {
 /// Read a pipe to EOF but keep at most `MAX_STREAM_BYTES` (plus one, so
 /// `truncate` can tell output was cut). Everything past the cap is read and
 /// dropped, so the child never blocks on a full pipe.
-fn read_capped(mut pipe: Option<impl Read>, tail: bool) -> Vec<u8> {
-    let Some(pipe) = pipe.as_mut() else {
-        return Vec::new();
-    };
-    let mut kept = Vec::new();
+///
+/// The bytes land in `kept` as they arrive, so the caller can stop waiting and
+/// still use what was read.
+fn read_capped(pipe: Option<impl Read>, tail: bool, kept: &Mutex<Vec<u8>>) {
+    let Some(mut pipe) = pipe else { return };
     let mut buf = [0u8; 8192];
     loop {
         match pipe.read(&mut buf) {
             Ok(0) | Err(_) => break,
             Ok(n) => {
+                let mut kept = kept.lock().unwrap();
                 if tail {
                     kept.extend_from_slice(&buf[..n]);
                     let cap = MAX_STREAM_BYTES + 1;
@@ -120,7 +85,6 @@ fn read_capped(mut pipe: Option<impl Read>, tail: bool) -> Vec<u8> {
             }
         }
     }
-    kept
 }
 
 /// Async so a long command runs off the main thread instead of freezing the UI.
@@ -153,14 +117,7 @@ pub async fn shell_exec(
 /// End a running command and everything it started (its whole process group).
 #[tauri::command]
 pub fn shell_cancel(id: String) -> Result<(), String> {
-    let mut slots = running().lock().unwrap();
-    match slots.remove(&id) {
-        Some(Slot::Running(pid)) => kill_group(pid),
-        // Not spawned yet (or the exec call hasn't arrived): remember it.
-        Some(Slot::Starting) | Some(Slot::Cancelled) | None => {
-            slots.insert(id, Slot::Cancelled);
-        }
-    }
+    crate::process::cancel(id);
     Ok(())
 }
 
@@ -173,14 +130,9 @@ fn exec_tracked(command: String, cwd: Option<String>, id: Option<String>) -> Res
     if command.trim().is_empty() {
         return Err("Empty command.".into());
     }
-    if let Some(id) = &id {
-        let mut slots = running().lock().unwrap();
-        if matches!(slots.get(id), Some(Slot::Cancelled)) {
-            slots.remove(id);
-            return Ok(stopped_before_start());
-        }
-        slots.insert(id.clone(), Slot::Starting);
-    }
+    let Some(tracked) = Tracked::start(id) else {
+        return Ok(stopped_before_start());
+    };
 
     let shell = if cfg!(windows) { "powershell.exe" } else { "/bin/sh" };
     let flag = if cfg!(windows) { "-Command" } else { "-c" };
@@ -189,45 +141,37 @@ fn exec_tracked(command: String, cwd: Option<String>, id: Option<String>) -> Res
     cmd.arg(flag).arg(&command);
     // Same environment fix-up the Claude Code bridge needs: a Finder/Dock launch
     // inherits no login-shell PATH, so `git`, `node` etc. would not resolve.
-    crate::claude_code::apply_shell_env(&mut cmd);
+    crate::env::apply_shell_env(&mut cmd);
     if let Some(dir) = cwd.filter(|d| !d.trim().is_empty()) {
         cmd.current_dir(dir);
     }
 
     // Its own process group, so a cancel reaches everything the command spawns.
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        cmd.process_group(0);
-    }
-    let child = cmd
+    own_group(&mut cmd);
+    let mut child = cmd
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| {
-            if let Some(id) = &id {
-                running().lock().unwrap().remove(id);
-            }
-            format!("Failed to run command: {e}")
-        })?;
-    if let Some(id) = &id {
-        let mut slots = running().lock().unwrap();
-        if matches!(slots.get(id), Some(Slot::Cancelled)) {
-            // Stopped while the environment was being prepared: end it now.
-            kill_group(child.id());
-        } else {
-            slots.insert(id.clone(), Slot::Running(child.id()));
-        }
-    }
-    let mut child = child;
+        .map_err(|e| format!("Failed to run command: {e}"))?;
+    tracked.spawned(child.id());
     // Drain both pipes while the command runs, keeping only a capped head. The
     // old `wait_with_output` buffered everything a runaway command printed
     // before `truncate` ran, so `yes` could exhaust memory first.
     let stdout_pipe = child.stdout.take();
     let stderr_pipe = child.stderr.take();
-    let stdout_reader = std::thread::spawn(move || read_capped(stdout_pipe, false));
-    let stderr_reader = std::thread::spawn(move || read_capped(stderr_pipe, true));
+    let stdout = Arc::new(Mutex::new(Vec::new()));
+    let stderr = Arc::new(Mutex::new(Vec::new()));
+    let readers = [
+        std::thread::spawn({
+            let kept = stdout.clone();
+            move || read_capped(stdout_pipe, false, &kept)
+        }),
+        std::thread::spawn({
+            let kept = stderr.clone();
+            move || read_capped(stderr_pipe, true, &kept)
+        }),
+    ];
     // No single command may run forever (a hung network call or a prompt waiting
     // on stdin). Poll so a Stop still lands promptly rather than at the deadline.
     let deadline = Instant::now() + COMMAND_TIMEOUT;
@@ -244,13 +188,18 @@ fn exec_tracked(command: String, cwd: Option<String>, id: Option<String>) -> Res
             Ok(None) => std::thread::sleep(Duration::from_millis(25)),
         }
     };
-    if let Some(id) = &id {
-        running().lock().unwrap().remove(id);
-    }
     let status = out.map_err(|e| format!("Failed to run command: {e}"))?;
-    let stdout = stdout_reader.join().unwrap_or_default();
-    let stderr = stderr_reader.join().unwrap_or_default();
-    let mut stderr = String::from_utf8_lossy(&stderr).into_owned();
+    let grace = Instant::now() + PIPE_GRACE;
+    while !readers.iter().all(|r| r.is_finished()) && Instant::now() < grace {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    // The readers keep draining after we return, so the child never blocks.
+    let in_background = !readers.iter().all(|r| r.is_finished()) && !timed_out && !tracked.cancelled();
+    let stdout = stdout.lock().unwrap().clone();
+    let mut stderr = String::from_utf8_lossy(&stderr.lock().unwrap()).into_owned();
+    if in_background {
+        stderr.push_str("\n[a process it started is still running in the background]\n");
+    }
     if timed_out {
         if !stderr.is_empty() && !stderr.ends_with('\n') {
             stderr.push('\n');
@@ -316,10 +265,19 @@ mod tests {
         let out = exec_tracked("sleep 30".into(), None, Some("early".into())).unwrap();
         assert!(started.elapsed().as_secs() < 5);
         assert_eq!(out.code, -1);
+        assert!(!crate::process::is_tracked("early"), "the early stop must be consumed");
+    }
+
+    #[test]
+    fn a_background_child_holding_the_pipes_does_not_hang_the_call() {
+        let started = Instant::now();
+        let out = exec("echo up; sleep 8 &".into(), None).unwrap();
         assert!(
-            running().lock().unwrap().get("early").is_none(),
-            "the early stop must be consumed"
+            started.elapsed() < Duration::from_secs(6),
+            "waited for the background child"
         );
+        assert_eq!((out.code, out.stdout.trim()), (0, "up"));
+        assert!(out.stderr.contains("still running in the background"));
     }
 
     #[test]

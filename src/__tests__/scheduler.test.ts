@@ -5,10 +5,10 @@ import { useRoutines } from "@/stores/routines";
 const runAgentHeadless = vi.hoisted(() =>
   vi.fn(async () => ({ text: "ok", inputTokens: 0, outputTokens: 0, costUsd: 0 })),
 );
-vi.mock("@/lib/agentRun", () => ({ runAgentHeadless }));
-vi.mock("@/lib/runner", () => ({ recordRun: (_a: unknown, _k: unknown, fn: () => Promise<unknown>) => fn() }));
+vi.mock("@/lib/engine/agentRun", () => ({ runAgentHeadless }));
+vi.mock("@/lib/engine/runner", () => ({ recordRun: (_a: unknown, _k: unknown, fn: () => Promise<unknown>) => fn() }));
 
-import { tick, resetScheduler, runRoutineNow } from "@/lib/scheduler";
+import { tick, resetScheduler, runRoutineNow } from "@/lib/routines/scheduler";
 import { useGaps } from "@/stores/gaps";
 
 const at = (h: number, m: number) => new Date(2026, 5, 20, h, m, 10);

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { apiHistory } from "@/lib/harness/context";
+import { apiHistory } from "@/lib/history/context";
 import type { ChatMessage } from "@/types/domain";
 
 const windowHistory = (h: ChatMessage[], budget?: number) => apiHistory(h, "self", undefined, budget);

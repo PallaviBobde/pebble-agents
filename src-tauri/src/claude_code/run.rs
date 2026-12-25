@@ -2,7 +2,7 @@
 //! watch for a wedged CLI, and clean up whatever happens.
 
 use std::collections::HashMap;
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,10 +11,11 @@ use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use super::env::{apply_shell_env, find_claude};
 use super::stream::StreamState;
-use super::{stop_child, ClaudeCodeState};
+use super::{check_run_id, ClaudeCodeState, RunGuard};
 use crate::bridge::{BridgeState, PERMISSION_TOOL};
+use crate::env::{apply_shell_env, find_claude};
+use crate::process::{own_group, stop_child};
 
 /// A CLI that wedges — no output, never exits — would otherwise pin the run
 /// forever. Silence, not duration, is the signal; a long think still streams.
@@ -44,20 +45,16 @@ pub fn claude_code_run(
     bridge_tools: Option<Vec<serde_json::Value>>,
     approvals: Option<bool>,
 ) -> Result<(), String> {
-    if run_id.len() != 10
-        || !run_id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
-    {
-        return Err("Invalid conversation run ID.".into());
-    }
+    check_run_id(&run_id)?;
     let bin = find_claude().ok_or_else(|| "Claude Code CLI not found on this machine.".to_string())?;
 
     let mut cmd = Command::new(&bin);
     // Run with the user's terminal environment so the CLI can reach node,
     // security, and its credential store — otherwise it 401s as "not signed in".
     apply_shell_env(&mut cmd);
-    cmd.arg("-p").arg(&prompt);
+    // The prompt goes in over stdin: as an argument, text starting with `-` would
+    // be read as an option, and every process on the machine could see it.
+    cmd.arg("-p").stdin(Stdio::piped());
     if let Some(vars) = env {
         // Pack/token env layered on top of the shell env, so it takes precedence.
         cmd.envs(vars);
@@ -76,6 +73,7 @@ pub fn claude_code_run(
     {
         return Err("Forge tool bridge is unavailable. Restart Forge and try again.".into());
     }
+    let mut guard = RunGuard::new(app.clone(), &run_id);
     let mcp_config = mount_bridge(
         &mut cmd,
         &bridge,
@@ -84,8 +82,7 @@ pub fn claude_code_run(
         bridge_tools,
         approvals.unwrap_or(false),
     );
-    let mcp_config_path =
-        write_mcp_config(&mut cmd, &run_id, mcp_config).inspect_err(|_| bridge.unregister(&run_id))?;
+    guard.temp = write_mcp_config(&mut cmd, &run_id, mcp_config)?;
     session_args(&mut cmd, &resume, &system, &model);
     cmd.arg("--output-format")
         .arg("stream-json")
@@ -93,30 +90,15 @@ pub fn claude_code_run(
         .arg("--verbose")
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    // Own process group, so `stop_child` can signal the CLI and everything the
-    // Bash tool spawned under it (see `claude_code::stop_child`).
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        cmd.process_group(0);
-    }
+    own_group(&mut cmd);
 
-    let mut child = cmd.spawn().map_err(|e| {
-        bridge.unregister(&run_id);
-        if let Some(path) = &mcp_config_path {
-            let _ = std::fs::remove_file(path);
-        }
-        format!("Failed to start claude: {e}")
-    })?;
+    let mut child = cmd.spawn().map_err(|e| format!("Failed to start claude: {e}"))?;
     let Some(stdout) = child.stdout.take() else {
         let _ = child.kill();
         let _ = child.wait();
-        bridge.unregister(&run_id);
-        if let Some(path) = &mcp_config_path {
-            let _ = std::fs::remove_file(path);
-        }
         return Err("Claude Code stdout was unavailable.".into());
     };
+    let stdin = child.stdin.take();
     let stderr = child.stderr.take();
     let stderr_thread = std::thread::spawn(move || {
         let mut buf = String::new();
@@ -128,6 +110,12 @@ pub fn claude_code_run(
     state.children.lock().unwrap().insert(run_id.clone(), child);
 
     let watchdog = Watchdog::spawn(app.clone(), run_id.clone());
+    // Its own thread: a prompt larger than the pipe buffer blocks until it is read.
+    std::thread::spawn(move || {
+        if let Some(mut stdin) = stdin {
+            let _ = stdin.write_all(prompt.as_bytes());
+        }
+    });
     std::thread::spawn(move || {
         let mut stream = StreamState::new(run_id.clone(), resume);
         for line in BufReader::new(stdout).lines() {
@@ -150,11 +138,8 @@ pub fn claude_code_run(
         if stream.error.is_none() && !stream.has_text() {
             stream.error = Some("Claude Code ended without a reply.".into());
         }
-        app.state::<BridgeState>().unregister(&run_id);
-        // The CLI has read the per-run MCP config by now; don't litter the temp dir.
-        if let Some(path) = mcp_config_path {
-            let _ = std::fs::remove_file(path);
-        }
+        // Before "done": the next turn may start the moment it is heard.
+        drop(guard);
         let _ = app.emit(EVENT, stream.into_done());
     });
 
@@ -199,7 +184,6 @@ fn write_mcp_config(cmd: &mut Command, run_id: &str, cfg: Option<String>) -> Res
         return Ok(None);
     };
     let path = std::env::temp_dir().join(format!("forge-mcp-{run_id}.json"));
-    use std::io::Write;
     let mut options = std::fs::OpenOptions::new();
     options.create_new(true).write(true);
     #[cfg(unix)]
@@ -382,7 +366,7 @@ mod process_tests {
             .arg(format!("sleep 60 & echo $! > {}; wait", pid_file.display()))
             .stdout(Stdio::null())
             .stderr(Stdio::null());
-        let child = c.process_group(0).spawn().expect("spawn stub");
+        let mut child = c.process_group(0).spawn().expect("spawn stub");
 
         for _ in 0..100 {
             if pid_file.exists() {
@@ -396,7 +380,7 @@ mod process_tests {
             .parse()
             .unwrap();
 
-        crate::claude_code::stop_group(child);
+        crate::process::stop_group(&mut child);
 
         let mut gone = false;
         for _ in 0..100 {

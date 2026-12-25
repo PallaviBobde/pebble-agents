@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createSteerQueue, steerMessage, MAX_STEERS, MAX_STEER_CHARS } from "@/lib/steer";
+import { createSteerQueue, steerMessage, MAX_STEERS, MAX_STEER_CHARS } from "@/lib/engine/steer";
 
 describe("steer queue", () => {
   it("delivers each note exactly once", () => {

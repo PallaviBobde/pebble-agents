@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { streamChat, streamMessage } from "@/lib/claude";
-import { supportsAdaptiveThinking } from "@/lib/aiConfig";
+import { streamChat, streamMessage } from "@/lib/models/claude";
+import { supportsAdaptiveThinking } from "@/lib/models/aiConfig";
 import { mockStreamingFetch, textTurn } from "@/test/mockClaude";
 import type { ChatMessage } from "@/types/domain";
 

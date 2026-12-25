@@ -3,9 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { Button, Card, CardHeader } from "@/components/ui";
 import { useDialog } from "@/hooks/useDialog";
 import { useGaps } from "@/stores/gaps";
-import { encodeShareCode } from "@/lib/gapfile";
-import { errorMessage } from "@/lib/runError";
-import { normalizeGap } from "@/lib/gapSchema";
+import { encodeShareCode } from "@/lib/packs/gapfile";
+import { errorMessage } from "@/lib/shared/runError";
+import { normalizeGap } from "@/lib/packs/gapSchema";
 import type { Gap } from "@/types/domain";
 import { useExportGap } from "../useExportGap";
 

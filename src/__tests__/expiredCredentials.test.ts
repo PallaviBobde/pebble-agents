@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { friendlyCcError } from "@/lib/claudeCode";
+import { friendlyCcError } from "@/lib/cli/claudeCode";
 
 // The exact text Claude Code 2.1.323 printed when its login had expired,
 // captured from a real run on this machine.

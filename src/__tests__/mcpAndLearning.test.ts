@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { resetStores } from "@/test/reset";
-import { buildMcpConfig, splitArgs } from "@/lib/mcp";
+import { buildMcpConfig, splitArgs } from "@/lib/cli/mcp";
 import type { McpServer } from "@/types/domain";
 
 const srv = (over: Partial<McpServer>): McpServer => ({

@@ -1,6 +1,6 @@
 import { Card, CardHeader } from "@/components/ui";
 import { useSettings } from "@/stores/settings";
-import { MODELS } from "@/types/domain";
+import { MODELS } from "@/lib/models/catalog";
 
 export function PricingSection() {
   const s = useSettings();

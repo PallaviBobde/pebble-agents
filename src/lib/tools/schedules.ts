@@ -1,6 +1,6 @@
 import { useGaps } from "@/stores/gaps";
 import { useRoutines } from "@/stores/routines";
-import { nextRun } from "../cron";
+import { nextRun } from "@/lib/shared/cron";
 import { ask, refusal } from "./shared";
 import type { ClientTool } from "./types";
 

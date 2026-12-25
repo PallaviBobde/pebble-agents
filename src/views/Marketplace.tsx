@@ -1,14 +1,14 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { PageBody, PageHeader } from "@/components/Shell";
-import { chatPath } from "@/lib/destinations";
+import { PageBody, PageHeader } from "@/components/Page";
+import { chatPath } from "@/lib/ui/destinations";
 import { Avatar, Button, Card, EmptyState } from "@/components/ui";
 import { Icon } from "@/components/Icon";
-import { marketplaceCatalog } from "@/lib/seed";
+import { marketplaceCatalog } from "@/lib/packs/seed";
 import { useGaps } from "@/stores/gaps";
 import { usePublished } from "@/stores/published";
 import type { MarketplaceListing } from "@/types/domain";
-import { BotFace, BotStack } from "@/components/BotFace";
+import { Buddy } from "@/components/BotFace";
 
 export function MarketplaceView() {
   const baseCatalog = useMemo(() => marketplaceCatalog(), []);
@@ -67,14 +67,11 @@ export function MarketplaceView() {
               const installed = installedBySlug.get(l.gap.slug);
               return (
                 <Card key={l.gap.slug} className="flex flex-col p-6">
-                  <div className="portrait-stage mb-4 flex min-h-[82px] items-center justify-center rounded-2xl px-2 py-3">
-                    {l.gap.agents.length > 1 ? (
-                      <BotStack agents={l.gap.agents} size={36} max={5} />
-                    ) : l.gap.agents[0] ? (
-                      <BotFace name={l.gap.agents[0].name} size={48} />
-                    ) : (
-                      <Avatar name={l.gap.name} tint={l.gap.color} size={48} />
-                    )}
+                  <div className="portrait-stage mb-4 flex min-h-[112px] items-center justify-center rounded-2xl px-2 pb-1 pt-3">
+                    {l.gap.agents.slice(0, 5).map((a) => (
+                      <Buddy key={a.id} name={a.name} className="-mx-2 h-24 w-20" />
+                    ))}
+                    {!l.gap.agents.length && <Avatar name={l.gap.name} tint={l.gap.color} size={48} />}
                   </div>
                   <h3 className="text-base font-semibold">{l.gap.name}</h3>
                   {l.gap.agents.length > 1 && (

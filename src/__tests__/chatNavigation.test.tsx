@@ -6,7 +6,7 @@ import { useGaps } from "@/stores/gaps";
 import { useConversations } from "@/stores/conversations";
 import { resetStores } from "@/test/reset";
 import { AgentDetailView } from "@/views/AgentDetail";
-import { stageChatDraft } from "@/lib/chatDrafts";
+import { stageChatDraft } from "@/lib/ui/chatDrafts";
 import { Chat } from "@/views/agent/Chat";
 
 beforeEach(resetStores);

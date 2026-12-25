@@ -2,7 +2,7 @@ import { memo, useState, type ComponentProps } from "react";
 import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { openExternal } from "@/lib/platform";
-import { isRecordHref, parseRecordHref } from "@/lib/recordLink";
+import { isRecordHref, parseRecordHref } from "@/lib/history/recordLink";
 import { RecordViewer } from "./RecordViewer";
 
 /**

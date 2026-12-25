@@ -2,15 +2,15 @@ import { useState } from "react";
 import { BotFace } from "@/components/BotFace";
 import { useNavigate } from "react-router-dom";
 import { nanoid } from "nanoid";
-import { PageBody, PageHeader } from "@/components/Shell";
+import { PageBody, PageHeader } from "@/components/Page";
 import { Avatar, Button, Card, CardHeader, Field, Badge, Spinner } from "@/components/ui";
-import { streamChat } from "@/lib/claude";
+import { streamChat } from "@/lib/models/claude";
 import { useSettings } from "@/stores/settings";
 import { useGaps } from "@/stores/gaps";
-import { buildGap } from "@/lib/seed";
+import { buildGap } from "@/lib/packs/seed";
 import type { Gap } from "@/types/domain";
-import { asAgentSeeds, asRecord, asString, asStringArray, extractJsonObject } from "@/lib/validate";
-import { errorMessage } from "@/lib/runError";
+import { asAgentSeeds, asRecord, asString, asStringArray, extractJsonObject } from "@/lib/shared/validate";
+import { errorMessage } from "@/lib/shared/runError";
 
 const SYSTEM = `You are the Forge Architect. You design "Packs" (Global Agent Packs) — bundles of AI agents.
 Given a user's goal, design 1-3 focused agents. Make each system prompt concrete, specific and

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useInRouterContext } from "react-router-dom";
-import { installClaudeCode } from "@/lib/claudeCode";
-import { errorMessage } from "@/lib/runError";
+import { installClaudeCode } from "@/lib/cli/claudeCode";
+import { errorMessage } from "@/lib/shared/runError";
 import type { useChatConnections } from "@/hooks/useChatConnections";
 import type { RuntimeKind } from "@/types/domain";
+import { Buddy } from "./BotFace";
 import { Button, Field, Modal } from "./ui";
 
 const LABELS: Record<RuntimeKind, string> = {
@@ -92,6 +93,11 @@ export function ConnectChat({
 
   return (
     <Modal open onClose={onClose} title="Connect to start chatting">
+      <Buddy
+        name={assistant ?? "Muse"}
+        mood={status === "ready" ? "connected" : "connect"}
+        className="connect-scene mb-4 h-44"
+      />
       <p ref={intro} tabIndex={-1} className="mb-4 text-sm text-ink-2 focus-visible:outline-none">
         {assistant ? `Connect ${assistant} to get a reply.` : "Connect once to start chatting."} Your message stays here
         while you set up.

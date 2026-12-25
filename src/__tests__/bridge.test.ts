@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import type { Agent } from "@/types/domain";
-import { handleBridgeCall, registerBridgeRun, unregisterBridgeRun, describeCliTool } from "@/lib/bridge";
-import { newTurn, setApprover } from "@/lib/approval";
+import { handleBridgeCall, registerBridgeRun, unregisterBridgeRun, describeCliTool } from "@/lib/cli/bridge";
+import { newTurn, setApprover } from "@/lib/security/approval";
 import type { ToolContext } from "@/lib/tools";
 
 const agent = { id: "a", name: "A", skills: [], connectors: [] } as unknown as Agent;

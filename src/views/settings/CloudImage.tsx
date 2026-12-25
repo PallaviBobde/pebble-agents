@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Card, CardHeader, Button, Field, Badge } from "@/components/ui";
-import { freeBase } from "@/lib/modelLibrary";
-import { saveMedia } from "@/lib/saveFile";
+import { freeBase } from "@/lib/models/library";
+import { saveMedia } from "@/lib/platform/saveFile";
 
 export function CloudImage() {
   const [prompt, setPrompt] = useState("");

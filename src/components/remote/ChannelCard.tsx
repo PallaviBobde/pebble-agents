@@ -7,24 +7,14 @@ import { BotFace, BotStack } from "@/components/BotFace";
 import { useDialog } from "@/hooks/useDialog";
 import { useGaps } from "@/stores/gaps";
 import { useChannelRuntime, channelKey } from "@/stores/channelRuntime";
-import {
-  remoteApprove,
-  revokeChannel,
-  hostChannels,
-  isPack,
-  startChannel,
-  startPairing,
-  stopChannel,
-  syncKeepAwake,
-  type Host,
-} from "@/lib/channelRuntime";
+import { hostChannels, isPack, startChannel, startPairing, stopChannel, type Host } from "@/lib/channelRuntime";
 import { isDesktop } from "@/lib/platform";
 import { PROVIDER, type ChannelKind } from "./provider";
 import { CredentialsForm } from "./CredentialsForm";
 import { Owners } from "./Owners";
 import { DiscordWebhook } from "./DiscordWebhook";
+import { RemoteControls } from "./RemoteControls";
 import { SetupGuide } from "./SetupGuide";
-import { isRestricted } from "@/lib/agentPermissions";
 
 export type { ChannelKind } from "./provider";
 
@@ -44,13 +34,10 @@ export function ChannelCard({ host, kind, setup = false }: { host: Host; kind: C
   const { confirm } = useDialog();
   const upsertChannel = useGaps((s) => s.upsertChannel);
   const removeChannel = useGaps((s) => s.removeChannel);
-  const addSkill = useGaps((s) => s.addSkill);
-  const toggleSkill = useGaps((s) => s.toggleSkill);
   const [editing, setEditing] = useState(!channel?.token);
   const [busy, setBusy] = useState(false);
   const desktop = isDesktop();
   const pack = isPack(host);
-  const restricted = !pack && isRestricted(host);
 
   const connected = !!channel?.token;
   const owners = channel?.owners ?? [];
@@ -84,41 +71,6 @@ export function ChannelCard({ host, kind, setup = false }: { host: Host; kind: C
     setBusy(false);
   };
 
-  const setRemote = async (on: boolean) => {
-    if (!channel) return;
-    if (on) {
-      const ok = await confirm({
-        title: `Let ${host.name} control this Mac from your phone?`,
-        body:
-          `Paired people can request commands, file changes, clicks and typing. Approve each action or allow 15 minutes of access. ` +
-          "The /screenshot and /live commands share your screen in the chat immediately. Anyone in that chat can see it.",
-        confirmLabel: "Turn on",
-        danger: false,
-      });
-      if (!ok) return;
-    }
-    if (!on) revokeChannel(key);
-    upsertChannel(host.id, { ...channel, remoteControl: on });
-    // Remote control is only as good as the agent's machine tools: make sure
-    // the Computer skill (shell, files, screen, keyboard) is on. A pack's
-    // agents keep the skills you gave them: which of them may touch the
-    // machine stays your call, on each agent.
-    if (on && !pack) {
-      const computer = host.skills.find((s) => s.kind === "computer");
-      if (!computer) {
-        addSkill(host.id, {
-          name: "Computer",
-          description: "Run commands, edit files, see the screen, click and type — asks first",
-          kind: "computer",
-          enabled: true,
-        });
-      } else if (!computer.enabled) {
-        toggleSkill(host.id, computer.id);
-      }
-    }
-    syncKeepAwake();
-  };
-
   const disconnect = async () => {
     if (!channel) return;
     const ok = await confirm({
@@ -132,76 +84,7 @@ export function ChannelCard({ host, kind, setup = false }: { host: Host; kind: C
     setEditing(true);
   };
 
-  const withComputer = pack ? host.agents.filter((a) => a.skills.some((s) => s.kind === "computer" && s.enabled)) : [];
-
-  const [testResult, setTestResult] = useState("");
-  const [testing, setTesting] = useState(false);
-  const testApproval = async () => {
-    const owner = owners[0];
-    if (!channel?.token || !owner) return;
-    setTesting(true);
-    setTestResult("Waiting for a response from " + owner.name + "…");
-    try {
-      const result = await remoteApprove({
-        channel: {
-          key,
-          kind,
-          token: channel.token,
-          chatId: owner.chatId,
-          senderId: owner.id,
-          remote: !!channel.remoteControl,
-        },
-        fresh: true,
-        title: "Confirm this test request?",
-        body: "This checks approval delivery for " + host.name + ". No action will run.",
-      });
-      setTestResult(
-        result === "ok"
-          ? "Test approved."
-          : result === "timeout"
-            ? "Test expired."
-            : "Test declined or delivery failed.",
-      );
-    } finally {
-      setTesting(false);
-    }
-  };
-  const approvalControls = (
-    <>
-      {!restricted && (
-        <Toggle
-          checked={!!channel?.remoteControl}
-          onChange={setRemote}
-          label="Remote control"
-          description={
-            pack
-              ? withComputer.length
-                ? `Assistants with computer access: ${withComputer.map((a) => a.name).join(", ")}.`
-                : "Enable the Computer skill for the assistants you want to control this Mac."
-              : "Let paired people request actions on this Mac and see your screen."
-          }
-        />
-      )}
-      {channel?.remoteControl && !restricted && (
-        <p className="text-xs leading-relaxed text-ink-2">
-          Send <code>/screenshot</code> for one image or <code>/live</code> for three images five seconds apart.{" "}
-          <code>/stop</code> cancels updates. Everyone in the chat can see the images.
-        </p>
-      )}
-      {owners.length > 0 && running && (
-        <div className="space-y-1">
-          <Button variant="outline" disabled={testing} onClick={() => void testApproval()}>
-            {testing ? "Waiting for approval…" : "Send test to " + owners[0].name}
-          </Button>
-          {testResult && (
-            <p role="status" className="text-xs text-ink-3">
-              {testResult}
-            </p>
-          )}
-        </div>
-      )}
-    </>
-  );
+  const approvalControls = channel && <RemoteControls host={host} kind={kind} channel={channel} running={running} />;
 
   return (
     <div className="card overflow-hidden">

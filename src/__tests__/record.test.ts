@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { recordPiece, readPiece, clearRecord, recordRequest, noteTrim } from "@/lib/record";
+import { recordPiece, readPiece, clearRecord, recordRequest } from "@/lib/history/record";
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
@@ -113,33 +113,6 @@ describe("conversation record", () => {
     ];
     await recordRequest("chat-err", 0, messages, 0);
     expect(memory.get("chat-err")!.get("chat-err/0/0")).toBe("[tool_result error] boom");
-  });
-
-  it("notes a trim only when it actually shortened the history", async () => {
-    await noteTrim("chat-3", 0, 1, 40_000, 15_000);
-    expect(invoke).toHaveBeenCalledWith("record_trim", {
-      conversation: "chat-3",
-      turn: 0,
-      step: 1,
-      beforeTokens: 40_000,
-      afterTokens: 15_000,
-    });
-
-    invoke.mockClear();
-    // Not shortened: nothing to say.
-    await noteTrim("chat-3", 0, 1, 10_000, 10_000);
-    expect(invoke).not.toHaveBeenCalled();
-  });
-
-  it("a failed trim note never reaches the caller", async () => {
-    invoke.mockRejectedValue(new Error("locked"));
-    await expect(noteTrim("c", 0, 1, 20, 10)).resolves.toBeUndefined();
-  });
-
-  it("trim notes are skipped in the web build", async () => {
-    delete (window as any).__TAURI_INTERNALS__;
-    await noteTrim("c", 0, 1, 20, 10);
-    expect(invoke).not.toHaveBeenCalled();
   });
 });
 

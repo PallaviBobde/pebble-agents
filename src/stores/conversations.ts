@@ -1,9 +1,13 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { deferredStorage } from "@/lib/persistStorage";
-import { clearRecord } from "@/lib/record";
+import { deferredStorage } from "@/lib/platform/persistStorage";
+import { clearRecord } from "@/lib/history/record";
 import { nanoid } from "nanoid";
-import type { ChatMessage, Conversation, ConversationOrigin } from "@/types/domain";
+import type { ChatMessage, Conversation, ConversationOrigin, ToolCall } from "@/types/domain";
+
+/** Steps of a reply that ended early: nothing is going to finish them now. */
+export const endRunning = (calls?: ToolCall[]) =>
+  calls?.map((c) => (c.status === "running" ? { ...c, status: "error" as const } : c));
 
 interface ConversationStore {
   conversations: Conversation[];
@@ -147,7 +151,12 @@ export const useConversations = create<ConversationStore>()(
                 ...c,
                 messages: c.messages.map((m) =>
                   m.pending
-                    ? { ...m, pending: false, error: m.error ?? "Interrupted — Forge closed before this finished." }
+                    ? {
+                        ...m,
+                        pending: false,
+                        error: m.error ?? "Interrupted — Forge closed before this finished.",
+                        toolCalls: endRunning(m.toolCalls),
+                      }
                     : m,
                 ),
               }

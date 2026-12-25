@@ -3,14 +3,40 @@ use serde_json::{json, Value};
 use std::{
     path::Path,
     process::{Child, Command, Stdio},
-    sync::Mutex,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex, MutexGuard, TryLockError,
+    },
     time::Duration,
 };
 use tauri::Manager;
 
+use crate::machine::{number, output};
+use crate::process::{own_group, stop_group, Tracked};
+
+/// One Ollama server at a time: a second one on the same store prunes files the
+/// first is still downloading.
 static LOCK: Mutex<()> = Mutex::new(());
+static PULLING: AtomicBool = AtomicBool::new(false);
+
+/// Wait for the store. A chat waits its turn behind another chat, but not
+/// behind a download, which can take an hour.
+fn acquire(tracked: &Tracked) -> Result<MutexGuard<'static, ()>, String> {
+    loop {
+        match LOCK.try_lock() {
+            Ok(guard) => return Ok(guard),
+            Err(TryLockError::Poisoned(e)) => return Ok(e.into_inner()),
+            Err(TryLockError::WouldBlock) if PULLING.load(Ordering::Relaxed) => {
+                return Err("A model is still downloading. Try again when it finishes.".into())
+            }
+            Err(TryLockError::WouldBlock) if tracked.cancelled() => return Err("Stopped.".into()),
+            Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(50)),
+        }
+    }
+}
+
 const BIN: &str = "/Applications/Ollama.app/Contents/Resources/ollama";
-// Registry tag, minimum unified RAM (GiB), approximate download (decimal MB).
+/// Registry tag, minimum unified RAM (GiB), approximate download (decimal MB).
 const CATALOG: &[(&str, u64, u64)] = &[
     ("llama3.2:1b", 8, 1300),
     ("qwen3:1.7b", 8, 1400),
@@ -19,28 +45,20 @@ const CATALOG: &[(&str, u64, u64)] = &[
     ("qwen2.5-coder:7b", 16, 4700),
     ("qwen3:8b", 16, 5200),
 ];
-fn output(bin: &str, args: &[&str]) -> Result<String, String> {
-    let out = Command::new(bin).args(args).output().map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        return Err(format!("Cannot read hardware information with {bin}"));
-    }
-    Ok(String::from_utf8_lossy(&out.stdout).to_string())
-}
-fn number(s: Option<&str>) -> Result<u64, String> {
-    s.and_then(|v| v.trim().parse().ok())
-        .ok_or_else(|| "Could not verify system resources.".into())
-}
+
 fn fits(ram: u64, free: u64, min: u64, mb: u64, installed: bool) -> bool {
     ram >= min && (installed || free >= mb + 3000)
 }
+
 struct Server(Child);
 impl Drop for Server {
     fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
+        // The group, so the runner that holds the model in memory goes too.
+        stop_group(&mut self.0);
     }
 }
-fn request(dir: &Path, op: &str, model: &str, body: Value) -> Result<Value, String> {
+
+fn request(dir: &Path, op: &str, model: &str, body: Value, tracked: &Tracked) -> Result<Value, String> {
     if !cfg!(all(target_os = "macos", target_arch = "aarch64")) {
         return Err("Managed models currently require an Apple silicon Mac.".into());
     }
@@ -101,8 +119,10 @@ fn request(dir: &Path, op: &str, model: &str, body: Value) -> Result<Value, Stri
     let addr = std::net::TcpListener::bind("127.0.0.1:0")
         .and_then(|l| l.local_addr())
         .map_err(|e| e.to_string())?;
+    let mut serve = Command::new(BIN);
+    own_group(&mut serve);
     let mut server = Server(
-        Command::new(BIN)
+        serve
             .arg("serve")
             .env("OLLAMA_HOST", addr.to_string())
             .env("OLLAMA_MODELS", dir)
@@ -114,6 +134,7 @@ fn request(dir: &Path, op: &str, model: &str, body: Value) -> Result<Value, Stri
             .spawn()
             .map_err(|e| e.to_string())?,
     );
+    tracked.spawned(server.0.id());
     let client = ureq::AgentBuilder::new()
         .redirects(0)
         .timeout(Duration::from_secs(if op == "pull" { 3600 } else { 300 }))
@@ -150,6 +171,7 @@ pub async fn local_model(
     op: String,
     model: String,
     body: Option<Value>,
+    id: Option<String>,
 ) -> Result<Value, String> {
     let dir = app
         .path()
@@ -157,8 +179,14 @@ pub async fn local_model(
         .map_err(|e| e.to_string())?
         .join("forge-ollama");
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = LOCK.lock().map_err(|_| "Model manager unavailable")?;
-        request(&dir, &op, &model, body.unwrap_or_default())
+        let tracked = Tracked::start(id).ok_or("Stopped.")?;
+        // Reading the catalog starts no server, so it never waits for one.
+        let _guard = if op == "list" { None } else { Some(acquire(&tracked)?) };
+        let pulling = op == "pull";
+        PULLING.fetch_or(pulling, Ordering::Relaxed);
+        let result = request(&dir, &op, &model, body.unwrap_or_default(), &tracked);
+        PULLING.fetch_and(!pulling, Ordering::Relaxed);
+        result
     })
     .await
     .map_err(|e| e.to_string())?
@@ -175,10 +203,25 @@ mod tests {
         assert!(fits(8, 1000, 8, 1400, true));
     }
     #[test]
+    fn a_download_is_reported_instead_of_waited_for() {
+        let tracked = Tracked::start(None).unwrap();
+        let guard = acquire(&tracked).unwrap();
+        PULLING.store(true, Ordering::Relaxed);
+        let blocked = std::thread::spawn(move || acquire(&tracked).map(|_| ()))
+            .join()
+            .unwrap();
+        PULLING.store(false, Ordering::Relaxed);
+        drop(guard);
+        assert!(blocked.unwrap_err().contains("downloading"));
+    }
+    #[test]
     #[ignore = "Downloads a model into Forge's private store on Apple silicon"]
     fn local_smoke() {
         let dir = std::path::PathBuf::from(std::env::var("FORGE_MODEL_DIR").unwrap());
         let id = "llama3.2:1b";
+        let request = |dir: &Path, op: &str, model: &str, body: Value| {
+            super::request(dir, op, model, body, &Tracked::start(None).unwrap())
+        };
         let list = request(&dir, "list", "", Value::Null).unwrap();
         let item = list["models"]
             .as_array()
@@ -205,50 +248,4 @@ mod tests {
         assert_eq!(function["name"], "forge_check", "{call}");
         assert_eq!(function["arguments"]["value"], "hello");
     }
-}
-
-fn parse_stats(sample: &str) -> Result<Value, String> {
-    let cpu = sample
-        .lines()
-        .rev()
-        .find(|s| s.starts_with("CPU usage:"))
-        .and_then(|s| s.split(',').next_back())
-        .and_then(|s| s.trim().split('%').next())
-        .and_then(|s| s.parse::<f64>().ok())
-        .ok_or("CPU sample unavailable")?;
-    let ram = sample
-        .lines()
-        .rev()
-        .find_map(|s| s.strip_prefix("PhysMem: "))
-        .and_then(|s| s.split_whitespace().next())
-        .ok_or("RAM sample unavailable")?;
-    let used = ram
-        .trim_end_matches(['K', 'M', 'G'])
-        .parse::<f64>()
-        .map_err(|_| "Unknown memory unit")?;
-    let mb = match ram.chars().last() {
-        Some('K') => used / 1024.,
-        Some('M') => used,
-        Some('G') => used * 1024.,
-        _ => return Err("Unknown memory unit".into()),
-    };
-    Ok(json!({"cpu":100.-cpu,"ram":mb/1024.}))
-}
-#[tauri::command]
-pub async fn machine_stats() -> Result<Value, String> {
-    if !cfg!(target_os = "macos") {
-        return Err("System metrics require macOS.".into());
-    }
-    tauri::async_runtime::spawn_blocking(|| parse_stats(&output("/usr/bin/top", &["-l", "2", "-n", "0", "-s", "1"])?))
-        .await
-        .map_err(|e| e.to_string())?
-}
-#[test]
-fn latest_stats() {
-    let sample =
-        "CPU usage: 99% idle\nCPU usage: 16.68% user, 12.9% sys, 71.22% idle \nPhysMem: 7680M used (123M wired)";
-    let value = parse_stats(sample).unwrap();
-    assert_eq!(value["ram"], 7.5);
-    assert!((value["cpu"].as_f64().unwrap() - 28.78).abs() < 0.01);
-    assert!(parse_stats("").is_err());
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { streamClaudeCode } from "@/lib/claudeCode";
+import { streamClaudeCode } from "@/lib/cli/claudeCode";
 import { useSettings } from "@/stores/settings";
 
 const invoke = vi.hoisted(() => vi.fn());

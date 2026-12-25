@@ -1,9 +1,9 @@
 /** Outbound messages and the shared bits every channel module reads. */
 import type { Agent, Channel, Gap } from "@/types/domain";
-import type { ChannelRef } from "../approval";
-import { invoke } from "../platform";
+import type { ChannelRef } from "@/lib/security/approval";
+import { invoke } from "@/lib/platform";
 import { useChannelRuntime } from "@/stores/channelRuntime";
-import { logger } from "../log";
+import { logger } from "@/lib/platform/log";
 
 export interface InboundMessage {
   channel_id: string;

@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
-import { PageBody, PageHeader } from "@/components/Shell";
+import { PageBody, PageHeader } from "@/components/Page";
 import { Card, EmptyState } from "@/components/ui";
-import { isDesktop } from "@/lib/platform";
+import { invoke, isDesktop } from "@/lib/platform";
 import "@xterm/xterm/css/xterm.css";
 
 /** Commands other views may ask the terminal to run via `?run=` (allowlist —
@@ -34,7 +34,6 @@ export function TerminalView() {
     (async () => {
       const { Terminal } = await import("@xterm/xterm");
       const { FitAddon } = await import("@xterm/addon-fit");
-      const { invoke } = await import("@tauri-apps/api/core");
       const { listen } = await import("@tauri-apps/api/event");
 
       const term = new Terminal({

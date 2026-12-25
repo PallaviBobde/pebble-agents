@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { buildMcpConfig } from "@/lib/mcp";
+import { buildMcpConfig } from "@/lib/cli/mcp";
 import type { McpServer } from "@/types/domain";
 
 /**

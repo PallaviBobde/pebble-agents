@@ -8,6 +8,7 @@ export interface Destination {
 
 export const primary: Destination[] = [
   { label: "Home", to: "/", icon: "home" },
+  { label: "Office", to: "/office", icon: "agents", keywords: "team live floor watch working" },
   { label: "Chats", to: "/agents", icon: "message", keywords: "history conversations assistants" },
   { label: "Explore", to: "/marketplace", icon: "compass", keywords: "assistant store discover" },
 ];

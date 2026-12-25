@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cronMatches, isValidCron, nextRun } from "@/lib/cron";
+import { cronMatches, isValidCron, nextRun } from "@/lib/shared/cron";
 
 describe("cron matcher", () => {
   it("matches a specific minute/hour", () => {

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Badge, Button, Card, CardHeader, Field } from "@/components/ui";
 import { useSettings } from "@/stores/settings";
-import { MODELS, type ModelId } from "@/types/domain";
+import type { ModelId } from "@/types/domain";
+import { MODELS } from "@/lib/models/catalog";
 
 export function ApiSection() {
   const s = useSettings();
