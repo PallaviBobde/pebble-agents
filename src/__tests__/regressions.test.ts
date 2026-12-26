@@ -4,14 +4,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { Channel, Gap } from "@/types/domain";
 import { stopOrphans } from "@/lib/channelRuntime";
-import { collectBackup } from "@/lib/backup";
-import { mentioned, teamFor } from "@/lib/pack";
+import { collectBackup } from "@/lib/packs/backup";
+import { mentioned, teamFor } from "@/lib/engine/packTurn";
 import { useChannelRuntime, channelKey } from "@/stores/channelRuntime";
 import { useConversations } from "@/stores/conversations";
 import { useGaps } from "@/stores/gaps";
 import { usePublished } from "@/stores/published";
 import { resetStores } from "@/test/reset";
-import { resetPendingWrites } from "@/lib/persistStorage";
+import { resetPendingWrites } from "@/lib/platform/persistStorage";
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));

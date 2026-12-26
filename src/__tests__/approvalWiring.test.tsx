@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DialogProvider } from "@/components/Confirm";
-import { approve, type ApprovalResult } from "@/lib/approval";
+import { approve, type ApprovalResult } from "@/lib/security/approval";
 
 /**
  * The agent tool layer runs outside React, so `approve()` only works if

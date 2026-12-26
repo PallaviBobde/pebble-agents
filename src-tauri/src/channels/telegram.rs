@@ -8,6 +8,7 @@ fn telegram_files(msg: &serde_json::Value) -> Vec<FileRef> {
     if let Some(doc) = msg.get("document") {
         if let Some(id) = doc["file_id"].as_str() {
             files.push(FileRef {
+                voice: false,
                 file_ref: id.into(),
                 name: doc["file_name"].as_str().unwrap_or("document").into(),
             });
@@ -21,6 +22,7 @@ fn telegram_files(msg: &serde_json::Value) -> Vec<FileRef> {
                 .and_then(|p| p["file_unique_id"].as_str())
                 .unwrap_or("photo");
             files.push(FileRef {
+                voice: false,
                 file_ref: id.into(),
                 name: format!("photo_{uid}.jpg"),
             });
@@ -31,6 +33,7 @@ fn telegram_files(msg: &serde_json::Value) -> Vec<FileRef> {
             if let Some(id) = v["file_id"].as_str() {
                 let fallback = format!("{key}_{}", v["file_unique_id"].as_str().unwrap_or("file"));
                 files.push(FileRef {
+                    voice: key == "voice",
                     file_ref: id.into(),
                     name: v["file_name"].as_str().map(String::from).unwrap_or(fallback),
                 });
@@ -118,6 +121,7 @@ pub async fn telegram_start(
                         { "command": "status", "description": "What the agent is doing" },
                         { "command": "stop", "description": "Stop the current task" },
                         { "command": "new", "description": "Start a fresh conversation" },
+                        { "command": "live", "description": "Three screen updates, /stop to cancel" },
                         { "command": "screenshot", "description": "See your screen" },
                         { "command": "lock", "description": "End an Allow-15-min window" },
                         { "command": "help", "description": "What I can do" },
@@ -161,9 +165,12 @@ pub async fn telegram_start(
                 }
             };
             let Ok(json) = serde_json::from_str::<serde_json::Value>(&body) else {
+                // A malformed reply is not a reason to hammer the API in a loop.
+                std::thread::sleep(Duration::from_secs(3));
                 continue;
             };
             let Some(updates) = json.get("result").and_then(|v| v.as_array()) else {
+                std::thread::sleep(Duration::from_secs(3));
                 continue;
             };
             for upd in updates {
@@ -294,6 +301,54 @@ pub async fn telegram_send_photo(token: String, chat_id: String, path: String, c
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `FORGE_TELEGRAM_API` is process-wide, so tests touching it take turns.
+    static API_ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn serve_once(status: u16, body: &'static str) -> (String, std::thread::JoinHandle<String>) {
+        let server = tiny_http::Server::http("127.0.0.1:0").expect("bind");
+        let port = server.server_addr().to_ip().expect("ip").port();
+        let handle = std::thread::spawn(move || {
+            let mut req = server.recv().expect("request");
+            let mut seen = format!("{} {}", req.method(), req.url());
+            let mut buf = String::new();
+            {
+                let _ = req.as_reader().read_to_string(&mut buf);
+            }
+            seen.push('\n');
+            seen.push_str(&buf);
+            req.respond(tiny_http::Response::from_string(body).with_status_code(status))
+                .expect("respond");
+            seen
+        });
+        (format!("http://127.0.0.1:{port}"), handle)
+    }
+
+    #[test]
+    fn telegram_send_posts_to_the_bot_path_and_returns_the_message_id() {
+        let _env = API_ENV.lock().unwrap_or_else(|e| e.into_inner());
+        let (root, handle) = serve_once(200, r#"{"ok":true,"result":{"message_id":4242}}"#);
+        std::env::set_var("FORGE_TELEGRAM_API", &root);
+
+        let id = tauri::async_runtime::block_on(telegram_send("123:SECRET".into(), "55".into(), "hello".into(), None))
+            .unwrap();
+        assert_eq!(id, 4242);
+        let seen = handle.join().unwrap();
+        assert!(seen.starts_with("POST /bot123:SECRET/sendMessage"), "got: {seen}");
+        assert!(seen.contains("\"text\":\"hello\""), "got: {seen}");
+        std::env::remove_var("FORGE_TELEGRAM_API");
+    }
+
+    #[test]
+    fn a_rejected_send_never_prints_the_bot_token() {
+        let _env = API_ENV.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::set_var("FORGE_TELEGRAM_API", "http://127.0.0.1:9");
+        let err = tauri::async_runtime::block_on(telegram_send("123:SECRET".into(), "55".into(), "hello".into(), None))
+            .unwrap_err();
+        assert!(!err.contains("SECRET"), "token leaked: {err}");
+        std::env::remove_var("FORGE_TELEGRAM_API");
+    }
+
     #[test]
     fn telegram_messages_carry_the_sender_id_and_attachments() {
         let upd = serde_json::json!({
@@ -313,6 +368,7 @@ mod tests {
         assert_eq!(
             m.files,
             vec![FileRef {
+                voice: false,
                 file_ref: "F1".into(),
                 name: "notes.pdf".into()
             }]

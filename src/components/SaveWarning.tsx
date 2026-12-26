@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { Link } from "react-router-dom";
-import { flushPendingWrites, getSaveFailed, subscribeSaveStatus } from "@/lib/persistStorage";
+import { flushPendingWrites, getSaveFailed, subscribeSaveStatus } from "@/lib/platform/persistStorage";
 
 export function SaveWarning() {
   const failed = useSyncExternalStore(subscribeSaveStatus, getSaveFailed);

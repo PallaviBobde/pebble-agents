@@ -4,12 +4,16 @@ import { mockStreamingFetch, textTurn } from "@/test/mockClaude";
 import { useGaps } from "@/stores/gaps";
 import { useMemory } from "@/stores/memory";
 import { useSettings } from "@/stores/settings";
-import { runAgentHeadless } from "@/lib/agentRun";
+import { runAgentHeadless } from "@/lib/engine/agentRun";
 import { buildTools, runTool } from "@/lib/tools";
-import { foldBrainsIntoAgents } from "@/lib/foldBrains";
+import { foldBrainsIntoAgents } from "@/lib/packs/foldBrains";
 
 // Keyword retrieval only: never download an embedding model in tests.
-vi.mock("@/lib/embeddings", () => ({ embeddingsAvailable: () => false, embed: async () => null, cosine: () => 0 }));
+vi.mock("@/lib/knowledge/embeddings", () => ({
+  embeddingsAvailable: () => false,
+  embed: async () => null,
+  cosine: () => 0,
+}));
 
 function makeAgent(memorySkill = false) {
   const gap = useGaps.getState().createGap({ name: "Pack", description: "" });

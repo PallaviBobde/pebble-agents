@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { runTool } from "@/lib/tools";
-import { approve, newTurn, setApprover, type TurnState } from "@/lib/approval";
+import { approve, newTurn, setApprover, type TurnState } from "@/lib/security/approval";
 import type { Agent, Skill } from "@/types/domain";
 
 const invoke = vi.hoisted(() => vi.fn());
@@ -102,7 +102,7 @@ describe("prompt injection defences", () => {
   });
 
   it("sends the trust boundary in the system prompt of a real turn", async () => {
-    const { runAgentHeadless } = await import("@/lib/agentRun");
+    const { runAgentHeadless } = await import("@/lib/engine/agentRun");
     const { useGaps } = await import("@/stores/gaps");
     const { useSettings } = await import("@/stores/settings");
     const { resetStores } = await import("@/test/reset");

@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { deferredStorage } from "@/lib/persistStorage";
-import { currentModel } from "@/types/domain";
+import { deferredStorage } from "@/lib/platform/persistStorage";
+import { currentModel } from "@/lib/models/catalog";
 import type { ModelId, RuntimeKind, Settings, ThemeName } from "@/types/domain";
 
 interface SettingsStore extends Settings {
@@ -30,6 +30,7 @@ const initial: Settings = {
   onboarded: false,
   keepAwake: true,
   priceOverrides: {},
+  cleanup: true,
 };
 
 export const useSettings = create<SettingsStore>()(
@@ -45,7 +46,15 @@ export const useSettings = create<SettingsStore>()(
       setKeepAwake: (keepAwake) => set({ keepAwake }),
       setPriceOverride: (model, price) => set((s) => ({ priceOverrides: { ...s.priceOverrides, [model]: price } })),
       completeOnboarding: () => set({ onboarded: true }),
-      reset: () => set(initial),
+      reset: () =>
+        set({
+          ...initial,
+          autoRoute: false,
+          voiceKey: undefined,
+          provider: undefined,
+          lastUsed: undefined,
+          checkedModels: undefined,
+        }),
     }),
     {
       name: STORE_KEY,

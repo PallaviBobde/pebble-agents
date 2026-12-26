@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useGitHubPermissions } from "@/stores/githubPermissions";
 import { validBranch, validRepository, validateGitHubGrant } from "@/lib/tools/githubScoped";
-import { errorMessage } from "@/lib/runError";
+import { errorMessage } from "@/lib/shared/runError";
 import { isDesktop } from "@/lib/platform";
 import { useGaps } from "@/stores/gaps";
-import { isRestricted } from "@/lib/agentPermissions";
+import { isRestricted } from "@/lib/security/agentPermissions";
 import { Badge, Button, Card, CardHeader, Field } from "@/components/ui";
 import type { Agent } from "@/types/domain";
 

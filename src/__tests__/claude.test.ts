@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { streamMessage, costFor } from "@/lib/claude";
+import { streamMessage, costFor } from "@/lib/models/claude";
 import { mockStreamingFetch, textTurn, toolTurn } from "@/test/mockClaude";
 
 describe("streamMessage (SSE parsing)", () => {

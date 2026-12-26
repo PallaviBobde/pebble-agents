@@ -4,7 +4,8 @@ import { Button, Card, EmptyState, StatusDot } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { useDialog } from "@/hooks/useDialog";
 import { useGaps } from "@/stores/gaps";
-import { MODELS, type Agent, type Gap } from "@/types/domain";
+import type { Agent, Gap } from "@/types/domain";
+import { MODELS } from "@/lib/models/catalog";
 
 export function AgentsSection({ gap }: { gap: Gap }) {
   const addAgent = useGaps((s) => s.addAgent);

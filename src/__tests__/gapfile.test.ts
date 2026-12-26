@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { exportGap, parseGapFile, encodeShareCode, decodeShareCode } from "@/lib/gapfile";
-import { buildGap } from "@/lib/seed";
+import { exportGap, parseGapFile, encodeShareCode, decodeShareCode } from "@/lib/packs/gapfile";
+import { buildGap } from "@/lib/packs/seed";
 
 function sampleGap() {
   return buildGap({

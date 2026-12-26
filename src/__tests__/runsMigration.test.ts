@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { useRuns } from "@/stores/runs";
-import { fmtUsd } from "@/lib/format";
+import { fmtUsd } from "@/lib/shared/format";
 
 describe("runs persist migration", () => {
   it("backfills costUsd on runs written before cost accounting", async () => {

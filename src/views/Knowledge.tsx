@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { PageBody, PageHeader } from "@/components/Shell";
+import { PageBody, PageHeader } from "@/components/Page";
 import { TABS } from "@/components/navTabs";
 import { Card, EmptyState, Modal } from "@/components/ui";
 import { Icon } from "@/components/Icon";

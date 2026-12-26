@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { Agent, Channel } from "@/types/domain";
-import type { ApprovalResult, ChannelRef } from "@/lib/approval";
-import { newTurn } from "@/lib/approval";
+import type { ApprovalResult, ChannelRef } from "@/lib/security/approval";
+import { newTurn } from "@/lib/security/approval";
 import {
   handleInbound,
   remoteApprove,
@@ -18,7 +18,7 @@ const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 
 const runTurn = vi.hoisted(() => vi.fn(async () => ({ text: "done", inputTokens: 0, outputTokens: 0, costUsd: 0 })));
-vi.mock("@/lib/conversationTurn", () => ({ runConversationTurn: runTurn }));
+vi.mock("@/lib/engine/conversationTurn", () => ({ runConversationTurn: runTurn }));
 
 const OWNER = "u1";
 const CHAT = "100";

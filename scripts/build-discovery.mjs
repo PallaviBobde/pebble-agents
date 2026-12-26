@@ -1,7 +1,7 @@
 // Run with Node 24 after installing the project's existing dependencies.
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
-import { marketplaceCatalog } from '../src/lib/seed.ts';
+import { marketplaceCatalog } from '../src/lib/packs/seed.ts';
 const origin = 'https://docs-eta-sooty.vercel.app';
 const repo = 'https://github.com/gagan-baghel/forge';
 const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

@@ -9,8 +9,8 @@ import { handleInbound, type InboundMessage } from "@/lib/channelRuntime";
 import { useChannelRuntime, channelKey } from "@/stores/channelRuntime";
 import { useGaps } from "@/stores/gaps";
 import { useRuns } from "@/stores/runs";
-import { streamMessage } from "@/lib/claude";
-import { normalizeGap } from "@/lib/gapSchema";
+import { streamMessage } from "@/lib/models/claude";
+import { normalizeGap } from "@/lib/packs/gapSchema";
 import { retrieve } from "@/lib/knowledge";
 import { resetStores } from "@/test/reset";
 
@@ -36,7 +36,7 @@ const runTurn = vi.hoisted(() =>
     return { text: "ok", inputTokens: 0, outputTokens: 0, costUsd: 0 };
   }),
 );
-vi.mock("@/lib/conversationTurn", () => ({ runConversationTurn: runTurn }));
+vi.mock("@/lib/engine/conversationTurn", () => ({ runConversationTurn: runTurn }));
 
 const elapsed = (start: number) => performance.now() - start;
 

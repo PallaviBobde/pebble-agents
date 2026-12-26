@@ -1,9 +1,10 @@
 import type { Agent } from "@/types/domain";
-import type { ToolDef } from "../claude";
-import type { ChannelRef, TurnState } from "../approval";
+import type { ToolDef } from "@/lib/models/claude";
+import type { ChannelRef, TurnState } from "@/lib/security/approval";
 
 export interface ToolContext {
   agent: Agent;
+  conversationId?: string;
   /** Optional progress callback (e.g. to surface "ran web_search" in the UI). */
   onActivity?: (label: string) => void;
   /**

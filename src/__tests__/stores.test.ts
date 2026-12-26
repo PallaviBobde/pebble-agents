@@ -3,7 +3,7 @@ import { resetStores } from "@/test/reset";
 import { useGaps } from "@/stores/gaps";
 import { useConversations } from "@/stores/conversations";
 import { useMemory } from "@/stores/memory";
-import { marketplaceCatalog } from "@/lib/seed";
+import { marketplaceCatalog } from "@/lib/packs/seed";
 
 beforeEach(() => resetStores());
 

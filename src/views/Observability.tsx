@@ -1,12 +1,13 @@
 import { useMemo } from "react";
-import { PageBody, PageHeader } from "@/components/Shell";
+import { PageBody, PageHeader } from "@/components/Page";
 import { TABS } from "@/components/navTabs";
 import { Card, CardHeader, EmptyState } from "@/components/ui";
 import { useRuns } from "@/stores/runs";
 import { useGaps } from "@/stores/gaps";
-import { fmtUsd, fmtTokens, DAY_MS } from "@/lib/format";
-import { ERROR_LABELS, type ErrorKind } from "@/lib/runError";
-import { MODELS } from "@/types/domain";
+import { fmtUsd, fmtTokens, DAY_MS } from "@/lib/shared/format";
+import { ERROR_LABELS } from "@/lib/shared/runError";
+import type { ErrorKind } from "@/types/domain";
+import { MODELS } from "@/lib/models/catalog";
 
 export function ObservabilityView() {
   const runs = useRuns((s) => s.runs);

@@ -109,6 +109,23 @@ fn image_size(path: &str) -> Result<(u32, u32), String> {
     Ok((grab("pixelWidth"), grab("pixelHeight")))
 }
 
+/// Long enough for the agent to send one with `send_file`, and no longer: they
+/// show whatever was on the user's screen.
+const SCREENSHOT_KEPT: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+
+fn clear_old_screenshots(dir: &std::path::Path, keep: std::time::Duration) {
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let ours = entry.file_name().to_string_lossy().starts_with("forge-screen-");
+        let age = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .map(|t| t.elapsed().unwrap_or_default());
+        if ours && age.is_ok_and(|age| age >= keep) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
 /// Capture the main display, downscale it, and remember the scale so later
 /// clicks land where the model meant.
 #[tauri::command]
@@ -119,6 +136,7 @@ pub async fn screen_capture(state: State<'_, DesktopState>) -> Result<Screenshot
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_millis();
+        clear_old_screenshots(&std::env::temp_dir(), SCREENSHOT_KEPT);
         let path = std::env::temp_dir().join(format!("forge-screen-{stamp}.jpg"));
         let p = path.to_string_lossy().to_string();
         run(Command::new("screencapture").args(["-x", "-m", "-t", "jpg", &p]))?;
@@ -346,6 +364,20 @@ pub fn keep_awake(state: State<DesktopState>, on: bool) -> Result<bool, String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_screenshots_are_removed_and_nothing_else() {
+        let dir = std::env::temp_dir().join(format!("forge-shots-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (shot, other) = (dir.join("forge-screen-1.jpg"), dir.join("notes.jpg"));
+        std::fs::write(&shot, "x").unwrap();
+        std::fs::write(&other, "x").unwrap();
+        clear_old_screenshots(&dir, SCREENSHOT_KEPT);
+        assert!(shot.exists(), "a fresh one is still in use");
+        clear_old_screenshots(&dir, std::time::Duration::ZERO);
+        assert!(!shot.exists() && other.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn combos_parse_into_modifiers_and_a_key() {

@@ -6,7 +6,7 @@ import { Icon } from "@/components/Icon";
 import { useDialog } from "@/hooks/useDialog";
 import { useChannelRuntime, channelKey } from "@/stores/channelRuntime";
 import { cancelPairing, removeOwner, startPairing } from "@/lib/channelRuntime";
-import { relativeTime } from "@/lib/format";
+import { relativeTime } from "@/lib/shared/format";
 
 /** Paired phones, and pairing a new one. */
 export function Owners({
@@ -50,7 +50,7 @@ export function Owners({
         <span className="label">Paired phones</span>
         {!pairing && (
           <Button
-            variant="ghost"
+            variant={owners.length ? "ghost" : "primary"}
             icon="plus"
             className="h-7 px-2"
             disabled={!running}
@@ -65,7 +65,7 @@ export function Owners({
         <div className="rounded-lg border border-brand/30 bg-brand/5 p-3">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 text-[13px] text-ink-2">
-              From your phone, send this to <strong className="font-medium text-ink">{pairTarget}</strong>:
+              Send this command to <strong className="font-medium text-ink">{pairTarget}</strong> from your phone.
             </div>
             <button className="text-xs text-ink-3 hover:text-ink" onClick={() => cancelPairing(host, channel)}>
               Cancel
@@ -102,14 +102,14 @@ export function Owners({
       {owners.length === 0 && !pairing ? (
         <p className="text-xs text-ink-3">
           {running
-            ? "No phone paired yet — nobody can use this bot until you pair one."
+            ? "Generate a code, then send it from the account you want to pair."
             : "Start the bot, then pair your phone."}
         </p>
       ) : (
         owners.length > 0 && (
           <ul className="divide-y divide-border rounded-lg border border-border">
             {owners.map((o) => (
-              <li key={o.id} className="flex items-center gap-3 px-3 py-2">
+              <li key={`${o.id}:${o.chatId}`} className="flex items-center gap-3 px-3 py-2">
                 <Icon name="phone" size={14} className="text-ink-3" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[13px]">{o.name}</div>

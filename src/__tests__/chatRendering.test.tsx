@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Markdown } from "@/components/Markdown";
-import { describeStep, elapsed } from "@/lib/activity";
+import { describeStep, elapsed } from "@/lib/ui/activity";
 
 const openUrl = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl }));

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { marketplaceCatalog, starterGaps } from "@/lib/seed";
-import { normalizeGap } from "@/lib/gapSchema";
-import { teamFor } from "@/lib/pack";
+import { marketplaceCatalog, starterGaps } from "@/lib/packs/seed";
+import { normalizeGap } from "@/lib/packs/gapSchema";
+import { teamFor } from "@/lib/engine/packTurn";
 import { useGaps } from "@/stores/gaps";
 import { resetStores } from "@/test/reset";
 import type { Gap } from "@/types/domain";

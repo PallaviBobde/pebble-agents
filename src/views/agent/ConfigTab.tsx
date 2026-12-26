@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useGaps } from "@/stores/gaps";
-import { MODELS, type Agent } from "@/types/domain";
+import type { Agent } from "@/types/domain";
+import { MODELS } from "@/lib/models/catalog";
 import { Button, Card, CardHeader, Field } from "@/components/ui";
-import { isRestricted } from "@/lib/agentPermissions";
-import { supportsSampling } from "@/lib/aiConfig";
+import { isRestricted } from "@/lib/security/agentPermissions";
+import { supportsSampling } from "@/lib/models/aiConfig";
 
 const MAX_TOKENS = { min: 256, max: 8192, step: 256 };
 
@@ -38,7 +39,7 @@ export function ConfigTab({ agent }: { agent: Agent }) {
             <summary className="cursor-pointer text-sm text-ink-2">Advanced model settings</summary>
             <div className="mt-4 space-y-4">
               <div className="grid grid-cols-2 gap-4">
-                <Field label="Model">
+                <Field label="Claude model">
                   <select
                     className="input"
                     value={agent.model}
@@ -67,6 +68,7 @@ export function ConfigTab({ agent }: { agent: Agent }) {
                     <option value="default">Workspace default</option>
                     <option value="api">Claude API (BYOK)</option>
                     <option value="claude-code">Claude Code (subscription)</option>
+                    <option value="library">Model library</option>
                     <option value="codex">Codex CLI (ChatGPT)</option>
                   </select>
                 </Field>

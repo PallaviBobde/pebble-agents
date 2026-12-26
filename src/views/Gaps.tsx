@@ -1,15 +1,15 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { PageBody, PageHeader } from "@/components/Shell";
+import { PageBody, PageHeader } from "@/components/Page";
 import { Avatar, Button, Card, EmptyState, Field, Modal } from "@/components/ui";
 import { BotFace, BotStack } from "@/components/BotFace";
 import { Icon } from "@/components/Icon";
 import { useGaps } from "@/stores/gaps";
 import type { Gap } from "@/types/domain";
-import { parseGapFile, decodeShareCode } from "@/lib/gapfile";
-import { chatPath } from "@/lib/destinations";
+import { parseGapFile, decodeShareCode } from "@/lib/packs/gapfile";
+import { chatPath } from "@/lib/ui/destinations";
 import { useDialog } from "@/hooks/useDialog";
-import { errorMessage } from "@/lib/runError";
+import { errorMessage } from "@/lib/shared/runError";
 
 export function GapsView() {
   const { notify } = useDialog();

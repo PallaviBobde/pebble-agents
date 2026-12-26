@@ -3,7 +3,7 @@ import type { Channel } from "@/types/domain";
 import { Button, Field } from "@/components/ui";
 import { discordSend } from "@/lib/channelRuntime";
 import { isDesktop } from "@/lib/platform";
-import { errorMessage } from "@/lib/runError";
+import { errorMessage } from "@/lib/shared/runError";
 
 export function DiscordWebhook({
   host,

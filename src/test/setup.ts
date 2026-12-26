@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
-import { resetPendingWrites } from "@/lib/persistStorage";
+import { resetPendingWrites } from "@/lib/platform/persistStorage";
 
 // jsdom lacks a few browser APIs the app touches; stub the minimum.
 beforeEach(() => {

@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { recordRun } from "@/lib/runner";
+import { recordRun } from "@/lib/engine/runner";
 import { useRuns } from "@/stores/runs";
 import { useGaps } from "@/stores/gaps";
 import { useSettings } from "@/stores/settings";
 import { resetStores } from "@/test/reset";
-import { MODELS } from "@/types/domain";
-import { costFor } from "@/lib/claude";
-import type { AgentTurnResult } from "@/lib/agentRun";
+import { MODELS } from "@/lib/models/catalog";
+import { costFor } from "@/lib/models/claude";
+import type { AgentTurnResult } from "@/lib/engine/types";
 
 const result = (over: Partial<AgentTurnResult> = {}): AgentTurnResult => ({
   text: "done",

@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { useRuns } from "@/stores/runs";
 import type { Agent, Run } from "@/types/domain";
 import { Badge, Card, EmptyState, StatusDot } from "@/components/ui";
-import { fmtDuration, fmtTokens, fmtUsd, relativeTime } from "@/lib/format";
+import { fmtDuration, fmtTokens, fmtUsd, relativeTime } from "@/lib/shared/format";
 import { ListCard, ROW } from "./ListCard";
 
 const DOT: Partial<Record<Run["status"], string>> = { success: "live", error: "error", running: "ready" };

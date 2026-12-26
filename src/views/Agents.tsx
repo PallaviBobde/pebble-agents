@@ -1,14 +1,14 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { BotFace, BotStack } from "@/components/BotFace";
-import { PageBody, PageHeader } from "@/components/Shell";
+import { PageBody, PageHeader } from "@/components/Page";
 import { CreateAssistant } from "@/components/CreateAssistant";
 import { EmptyState, Button } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { useGaps } from "@/stores/gaps";
 import { useConversations } from "@/stores/conversations";
-import { chatPath, conversationPath } from "@/lib/destinations";
-import { relativeTime } from "@/lib/format";
+import { chatPath, conversationPath } from "@/lib/ui/destinations";
+import { relativeTime } from "@/lib/shared/format";
 
 export function AgentsView() {
   const gaps = useGaps((s) => s.gaps);

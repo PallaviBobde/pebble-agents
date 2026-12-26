@@ -5,7 +5,7 @@ import { Badge, Button, Card, CardHeader, Field, Toggle } from "@/components/ui"
 import { Icon } from "@/components/Icon";
 import { useDialog } from "@/hooks/useDialog";
 import { useGaps } from "@/stores/gaps";
-import { splitArgs } from "@/lib/mcp";
+import { splitArgs } from "@/lib/cli/mcp";
 import type { Gap, McpServer } from "@/types/domain";
 import { EnvRows } from "./EnvRows";
 

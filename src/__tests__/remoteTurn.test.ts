@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import type { Agent, Skill } from "@/types/domain";
-import type { ApiMessage } from "@/lib/claude";
-import { pruneImages } from "@/lib/agentRun";
+import type { ApiMessage } from "@/lib/models/claude";
+import { pruneImages } from "@/lib/engine/loop";
 import { buildCliBridgeTools } from "@/lib/tools";
 import { useConversations } from "@/stores/conversations";
 import { resetStores } from "@/test/reset";
@@ -57,7 +57,17 @@ describe("buildCliBridgeTools", () => {
   it("bridges only what the CLI lacks natively", () => {
     const { defs, executors } = buildCliBridgeTools(agent);
     const names = Object.keys(executors).sort();
-    expect(names).toEqual(["click", "press_key", "remember", "screenshot", "scroll", "send_file", "type_text"]);
+    // read_record is needed beside the CLI's own Read: it reads Forge's record, not the disk.
+    expect(names).toEqual([
+      "click",
+      "press_key",
+      "read_record",
+      "remember",
+      "screenshot",
+      "scroll",
+      "send_file",
+      "type_text",
+    ]);
     // Defs match executors; no server-side tool (web_search) sneaks in.
     expect(defs.map((d) => d.name).sort()).toEqual(names);
   });

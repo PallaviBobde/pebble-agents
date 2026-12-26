@@ -43,6 +43,8 @@ pub(super) fn build_multipart(
             .unwrap()
             .as_nanos()
     );
+    // A quote or line break in a file's name must not end the header early.
+    let filename = filename.replace(['"', '\r', '\n'], "_");
     let mut body = Vec::new();
     for (name, value) in fields {
         body.extend_from_slice(
@@ -108,7 +110,13 @@ fn unique_path(dir: &std::path::Path, name: &str) -> std::path::PathBuf {
 /// Download an inbound attachment into `~/Downloads/Forge` and return its path.
 /// Called by the frontend only after the sender has been authorised.
 #[tauri::command]
-pub async fn channel_fetch_file(kind: String, token: String, file_ref: String, name: String) -> Result<String, String> {
+pub async fn channel_fetch_file(
+    kind: String,
+    token: String,
+    file_ref: String,
+    name: String,
+    voice_key: Option<String>,
+) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let agent = ureq_agent();
         let url = if kind == "telegram" {
@@ -146,6 +154,28 @@ pub async fn channel_fetch_file(kind: String, token: String, file_ref: String, n
             .map_err(|e| e.to_string())?;
         if bytes.len() as u64 > MAX_FETCH_FILE_BYTES {
             return Err("Attachment is over the 50 MB limit.".into());
+        }
+        if let Some(key) = voice_key {
+            if bytes.len() > 20_000_000 || !bytes.starts_with(b"OggS") {
+                return Err("Send a single Ogg voice note under 20 MB.".into());
+            }
+            let (body, ct) = build_multipart(&[("model", "whisper-large-v3-turbo")], "file", "voice.ogg", &bytes);
+            let response = ureq::AgentBuilder::new()
+                .redirects(0)
+                .timeout(Duration::from_secs(90))
+                .build()
+                .post("https://api.groq.com/openai/v1/audio/transcriptions")
+                .set("Authorization", &format!("Bearer {key}"))
+                .set("Content-Type", &ct)
+                .send_bytes(&body)
+                .map_err(|_| "Voice transcription failed. Check your Groq key and connection.")?;
+            let result: serde_json::Value = response.into_json().map_err(|_| "Invalid transcription response.")?;
+            return result["text"]
+                .as_str()
+                .map(str::trim)
+                .filter(|v| !v.is_empty() && v.len() <= 1200)
+                .map(String::from)
+                .ok_or_else(|| "Send a shorter, clearer voice note.".to_string());
         }
         let path = unique_path(&inbox_dir()?, &safe_file_name(&name));
         std::fs::write(&path, bytes).map_err(|e| format!("can't save {}: {e}", path.display()))?;

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { collectBackup, applyBackup } from "@/lib/backup";
+import { collectBackup, applyBackup } from "@/lib/packs/backup";
 
 const settings = (extra: Record<string, unknown>) => JSON.stringify({ state: { theme: "dusk", ...extra }, version: 0 });
 const packs = (...names: string[]) =>
@@ -13,7 +13,7 @@ describe("backup export/restore", () => {
     localStorage.setItem("forge.gaps", '{"state":{"gaps":[]}}');
     localStorage.setItem(
       "forge.settings",
-      settings({ apiKey: "sk-ant-should-not-leak", ccToken: "cc-should-not-leak" }),
+      settings({ apiKey: "sk-ant-should-not-leak", ccToken: "cc-should-not-leak", provider: { key: "cloud-secret" } }),
     );
 
     const data = collectBackup();
@@ -21,6 +21,7 @@ describe("backup export/restore", () => {
     expect(data).toHaveProperty("forge.gaps");
     expect(JSON.stringify(data)).not.toContain("sk-ant-should-not-leak");
     expect(JSON.stringify(data)).not.toContain("cc-should-not-leak");
+    expect(JSON.stringify(data)).not.toContain("cloud-secret");
     // Everything else in settings still travels.
     expect(JSON.parse(data["forge.settings"]).state.theme).toBe("dusk");
   });
@@ -87,7 +88,7 @@ describe("backup export/restore", () => {
 });
 
 it("backs up unsaved changes when storage is full, still stripping credentials", async () => {
-  const { deferredStorage } = await import("@/lib/persistStorage");
+  const { deferredStorage } = await import("@/lib/platform/persistStorage");
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
     throw new DOMException("Full", "QuotaExceededError");
   });

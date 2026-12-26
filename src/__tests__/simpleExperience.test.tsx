@@ -1,3 +1,5 @@
+import { lookOf } from "@/lib/ui/botLook";
+import { marketplaceCatalog } from "@/lib/packs/seed";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -10,7 +12,6 @@ import { useMemory } from "@/stores/memory";
 import { useRoutines } from "@/stores/routines";
 import { CreateAssistant } from "@/components/CreateAssistant";
 import { Chat } from "@/views/agent/Chat";
-import { MarketplaceView } from "@/views/Marketplace";
 import * as platform from "@/lib/platform";
 import { Shell } from "@/components/Shell";
 import { KnowledgeView } from "@/views/Knowledge";
@@ -96,21 +97,11 @@ describe("simple everyday flows", () => {
     expect(screen.getByRole("dialog", { name: "Style guide" })).toHaveTextContent("Buddy only");
   });
 
-  it("shows all generated portraits in Explore and gives every teammate in a built-in group a distinct face", () => {
-    const { container } = render(
-      <MemoryRouter>
-        <MarketplaceView />
-      </MemoryRouter>,
-    );
-    const positions = new Set<string>();
-    for (const card of container.querySelectorAll(".card")) {
-      const portraits = Array.from(card.querySelectorAll<HTMLElement>('[style*="assistant-portraits.webp"]'));
-      const teamPositions = portraits.map((portrait) => portrait.style.backgroundPosition);
-      expect(teamPositions.every(Boolean)).toBe(true);
-      expect(new Set(teamPositions).size).toBe(portraits.length);
-      for (const position of teamPositions) positions.add(position);
+  it("gives every teammate in a built-in group a look of their own", () => {
+    for (const { gap } of marketplaceCatalog()) {
+      const looks = new Set(gap.agents.map((a) => JSON.stringify(lookOf(a.name))));
+      expect(looks.size, gap.name).toBe(gap.agents.length);
     }
-    expect(positions.size).toBe(16);
   });
 
   it("keeps advanced destinations out of the main navigation until More is opened", async () => {

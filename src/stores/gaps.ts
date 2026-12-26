@@ -1,12 +1,13 @@
+import { DEFAULT_MAX_TOKENS, DEFAULT_TEMPERATURE } from "@/lib/models/aiConfig";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { deferredStorage } from "@/lib/persistStorage";
+import { deferredStorage } from "@/lib/platform/persistStorage";
 import { nanoid } from "nanoid";
-import { currentModel } from "@/types/domain";
+import { currentModel } from "@/lib/models/catalog";
 import type { Agent, Connector, Channel, Gap, KnowledgeDoc, MarketplaceListing, Skill } from "@/types/domain";
-import { starterGaps } from "@/lib/seed";
-import { stripSecrets } from "@/lib/gapfile";
-import { slugify } from "@/lib/format";
+import { starterGaps } from "@/lib/packs/seed";
+import { stripSecrets } from "@/lib/packs/gapfile";
+import { slugify } from "@/lib/shared/format";
 
 const now = () => Date.now();
 
@@ -91,6 +92,7 @@ export const useGaps = create<GapStore>()(
         const id = nanoid(10);
         const gap: Gap = {
           ...base,
+          mcpServers: base.mcpServers?.map((s) => ({ ...s, enabled: false })),
           id,
           source: "marketplace",
           installed: true,
@@ -133,8 +135,10 @@ export const useGaps = create<GapStore>()(
           systemPrompt: input.systemPrompt ?? "You are a helpful assistant.",
           model: input.model ?? "claude-opus-5-5",
           ...(input.execution === "restricted" ? { execution: "restricted" as const } : {}),
-          temperature: input.temperature ?? 0.7,
-          maxTokens: input.maxTokens ?? 2048,
+          runtime: input.runtime,
+          reviewMemory: input.reviewMemory,
+          temperature: input.temperature ?? DEFAULT_TEMPERATURE,
+          maxTokens: input.maxTokens ?? DEFAULT_MAX_TOKENS,
           status: input.status ?? "active",
           skills: input.skills ?? [],
           knowledge: input.knowledge ?? [],

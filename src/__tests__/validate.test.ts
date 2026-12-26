@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { asAgentSeeds, extractJsonObject, InvalidPayload } from "@/lib/validate";
-import { parseGapFile, encodeShareCode } from "@/lib/gapfile";
-import { buildGap } from "@/lib/seed";
+import { asAgentSeeds, extractJsonObject, InvalidPayload } from "@/lib/shared/validate";
+import { parseGapFile, encodeShareCode } from "@/lib/packs/gapfile";
+import { buildGap } from "@/lib/packs/seed";
 
 /** The ways a real model turn goes wrong. */
 describe("model output extraction", () => {

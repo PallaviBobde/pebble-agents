@@ -1,170 +1,206 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Icon } from "./Icon";
+import { more, primary, settings, tools, workspace, type Destination } from "./workspaceNav";
 import { useGaps } from "@/stores/gaps";
 import { useSettings } from "@/stores/settings";
+import { useConversations } from "@/stores/conversations";
+import { conversationPath } from "@/lib/ui/destinations";
 
-interface Command {
-  id: string;
-  label: string;
-  hint?: string;
-  icon: string;
-  run: () => void;
-}
+const destinations: Destination[] = [
+  ...primary,
+  ...workspace,
+  settings,
+  ...tools,
+  ...more,
+  { label: "Build a pack", keywords: "new pack", icon: "hammer", to: "/workshop" },
+  { label: "Describe a pack to the Architect", icon: "spark", to: "/architect" },
+  { label: "Memory", icon: "memory", to: "/memory" },
+  { label: "Insights", icon: "chart", to: "/observability" },
+  { label: "Profile and appearance", icon: "user", keywords: "name theme", to: "/settings?tab=appearance" },
+  { label: "Data and backup", icon: "download", keywords: "export import restore", to: "/settings?tab=data" },
+];
 
-/**
- * Global command palette (⌘K / Ctrl+K). Fuzzy-jump to any view, agent, or GAP,
- * plus a few quick actions. The fast way to move around Forge.
- */
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const navigate = useNavigate();
-  const gaps = useGaps((s) => s.gaps);
-  const setTheme = useSettings((s) => s.setTheme);
-  const theme = useSettings((s) => s.theme);
-
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
+    const toggle = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setOpen((v) => !v);
-        setQuery("");
-        setActive(0);
+        if (!document.querySelector('[role="dialog"]:not([data-testid="command-palette"])')) setOpen((v) => !v);
       }
-      if (e.key === "Escape") setOpen(false);
     };
-    const onOpen = () => {
-      setOpen(true);
-      setQuery("");
-      setActive(0);
-    };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("forge:command-open", onOpen);
+    const show = () => setOpen(true);
+    window.addEventListener("keydown", toggle);
+    window.addEventListener("forge:command-open", show);
     return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("forge:command-open", onOpen);
+      window.removeEventListener("keydown", toggle);
+      window.removeEventListener("forge:command-open", show);
     };
   }, []);
+  return open ? <SearchDialog close={() => setOpen(false)} /> : null;
+}
 
-  useEffect(() => {
-    if (open) setTimeout(() => inputRef.current?.focus(), 0);
-  }, [open]);
-
-  const commands = useMemo<Command[]>(() => {
-    const go = (to: string) => () => {
-      navigate(to);
-      setOpen(false);
-    };
-    const nav: Command[] = [
-      { id: "home", label: "Home", icon: "home", run: go("/") },
-      { id: "agents", label: "Chats", icon: "agents", run: go("/agents") },
-      { id: "gaps", label: "Packs", icon: "grid", run: go("/gaps") },
-      { id: "marketplace", label: "Explore", icon: "store", run: go("/marketplace") },
-      { id: "workshop", label: "Build a pack", icon: "hammer", run: go("/workshop") },
-      { id: "architect", label: "Describe a pack to the Architect", icon: "spark", run: go("/architect") },
-      { id: "knowledge", label: "Knowledge · documents", icon: "book", run: go("/knowledge") },
-      { id: "memory", label: "Knowledge · memory", icon: "memory", run: go("/memory") },
-      { id: "schedules", label: "Schedules", icon: "clock", run: go("/schedules") },
-      { id: "runs", label: "Activity · runs", icon: "activity", run: go("/runs") },
-      { id: "observability", label: "Activity · insights", icon: "chart", run: go("/observability") },
-      { id: "remote", label: "Phone access", icon: "phone", run: go("/remote") },
-      { id: "terminal", label: "Terminal", icon: "terminal", run: go("/terminal") },
-      { id: "settings", label: "Settings", icon: "settings", run: go("/settings") },
-    ];
-    const actions: Command[] = [
-      { id: "new-gap", label: "New pack", icon: "plus", run: go("/workshop") },
-      {
-        id: "theme",
-        label: `Switch to ${theme === "dusk" ? "Paper (light)" : "Dusk (dark)"} theme`,
-        icon: "settings",
-        run: () => {
-          setTheme(theme === "dusk" ? "paper" : "dusk");
-          setOpen(false);
-        },
-      },
-    ];
-    const agents: Command[] = gaps.flatMap((g) =>
-      g.agents.map((a) => ({
-        id: `agent-${a.id}`,
+function SearchDialog({ close }: { close: () => void }) {
+  const [query, setQuery] = useState("");
+  const [index, setIndex] = useState(0);
+  const field = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate();
+  const theme = useSettings((s) => s.theme);
+  const gaps = useGaps((s) => s.gaps);
+  const conversations = useConversations((s) => s.conversations);
+  const names = new Map<string, string>();
+  const commands = destinations.map(({ label, to, keywords, icon }) => ({
+    label,
+    icon,
+    hint: "",
+    keywords,
+    run: () => navigate(to),
+  }));
+  for (const gap of gaps) {
+    names.set(gap.id, gap.name);
+    for (const a of gap.agents) {
+      names.set(a.id, a.name);
+      commands.push({
         label: a.name,
-        hint: `${a.role} · ${g.name}`,
         icon: "agents",
-        run: go(`/agents/${a.id}`),
-      })),
-    );
-    const gapCmds: Command[] = gaps.map((g) => ({
-      id: `gap-${g.id}`,
-      label: g.name,
-      hint: "Pack",
+        hint: a.role,
+        keywords: gap.name,
+        run: () => navigate("/agents/" + a.id),
+      });
+    }
+    commands.push({
+      label: gap.name,
       icon: "grid",
-      run: go(`/gaps/${g.id}`),
-    }));
-    return [...nav, ...actions, ...agents, ...gapCmds];
-  }, [gaps, navigate, theme, setTheme]);
-
-  const filtered = useMemo(() => {
-    const q = query.toLowerCase().trim();
-    if (!q) return commands;
-    return commands.filter((c) => (c.label + (c.hint ?? "")).toLowerCase().includes(q));
-  }, [commands, query]);
-
-  if (!open) return null;
-
+      hint: "Pack",
+      keywords: undefined,
+      run: () => navigate("/gaps/" + gap.id),
+    });
+  }
+  commands.push({
+    label: theme === "dusk" ? "Switch to light theme" : "Switch to dark theme",
+    icon: "settings",
+    hint: "",
+    keywords: "appearance",
+    run: () => useSettings.getState().setTheme(theme === "dusk" ? "paper" : "dusk"),
+  });
+  for (const c of conversations) {
+    const name = names.get(c.gapId || c.agentId);
+    if (c.messages.length && name)
+      commands.push({
+        label: c.title,
+        icon: "message",
+        hint: name,
+        keywords: "chat",
+        run: () => navigate(conversationPath(c)),
+      });
+  }
+  const words = query.toLowerCase().trim().split(/\s+/);
+  const matches = commands
+    .filter((c) => words.every((w) => [c.label, c.hint, c.keywords].join(" ").toLowerCase().includes(w)))
+    .slice(0, 60);
+  const current = Math.max(0, Math.min(index, matches.length - 1));
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    field.current?.focus();
+    return () => previous?.focus();
+  }, []);
+  useEffect(() => {
+    document.getElementById("result-" + current)?.scrollIntoView?.({ block: "nearest" });
+  }, [current, query]);
   return (
     <div
       data-testid="command-palette"
-      className="anim-fade fixed inset-0 z-[60] flex items-start justify-center bg-black/60 p-4 pt-[14vh]"
-      onMouseDown={() => setOpen(false)}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Workspace search"
+      className="anim-fade fixed inset-0 z-[60] flex items-start justify-center bg-black/55 px-4 pt-[12vh] backdrop-blur-sm"
+      onMouseDown={close}
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return;
+        if (e.key === "Escape") close();
+        if (e.key === "Tab") {
+          e.preventDefault();
+          field.current?.focus();
+        }
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          if (matches.length) setIndex((current + (e.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length);
+        }
+        if (e.key === "Enter" && matches[current]) {
+          e.preventDefault();
+          close();
+          matches[current].run();
+        }
+      }}
     >
       <div
-        className="card anim-pop w-full max-w-xl overflow-hidden p-0 shadow-soft"
+        className="card anim-pop w-full max-w-xl overflow-hidden shadow-soft"
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2.5 border-b border-border px-4">
-          <Icon name="search" size={15} className="shrink-0 text-ink-3" />
+        <div className="flex items-center gap-3 border-b border-border px-4">
+          <Icon name="search" className="shrink-0 text-ink-3" />
           <input
-            ref={inputRef}
+            ref={field}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-label="Find chats, assistants and tools"
+            aria-expanded="true"
+            aria-controls="search-list"
+            aria-activedescendant={matches.length ? "result-" + current : undefined}
             value={query}
             placeholder="Jump to anything…"
-            className="h-12 w-full bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-3"
+            className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-ink-3"
             onChange={(e) => {
               setQuery(e.target.value);
-              setActive(0);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowDown") {
-                e.preventDefault();
-                setActive((a) => Math.min(a + 1, filtered.length - 1));
-              } else if (e.key === "ArrowUp") {
-                e.preventDefault();
-                setActive((a) => Math.max(a - 1, 0));
-              } else if (e.key === "Enter") {
-                filtered[active]?.run();
-              }
+              setIndex(0);
             }}
           />
-          <kbd className="kbd">esc</kbd>
+          <button
+            type="button"
+            aria-label="Close search"
+            className="btn-ghost h-8 px-2 text-xs"
+            tabIndex={-1}
+            onClick={close}
+          >
+            Esc
+          </button>
         </div>
-        <div className="max-h-[360px] overflow-y-auto p-1.5">
-          {filtered.length === 0 ? (
-            <div className="px-4 py-8 text-center text-[13px] text-ink-3">No matches</div>
-          ) : (
-            filtered.map((c, i) => (
-              <button
-                key={c.id}
-                onMouseEnter={() => setActive(i)}
-                onClick={c.run}
-                className={`flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-[13px] ${i === active ? "bg-surface-2 text-ink" : "text-ink-2"}`}
-              >
-                <Icon name={c.icon} size={14} className="shrink-0 text-ink-3" />
-                <span className="flex-1 truncate">{c.label}</span>
-                {c.hint && <span className="truncate text-xs text-ink-3">{c.hint}</span>}
-              </button>
-            ))
+        <div
+          id="search-list"
+          role="listbox"
+          aria-label="Search results"
+          className="max-h-[min(54dvh,410px)] overflow-y-auto p-2"
+        >
+          {!matches.length && (
+            <p role="status" className="px-4 py-8 text-center text-sm text-ink-3">
+              No matches. Try a chat title, assistant or tool.
+            </p>
           )}
+          {matches.map((c, i) => (
+            <button
+              role="option"
+              aria-selected={i === current}
+              key={i}
+              id={"result-" + i}
+              tabIndex={-1}
+              onMouseMove={() => setIndex(i)}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                close();
+                c.run();
+              }}
+              className="flex h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-ink-2 aria-selected:bg-brand/10 aria-selected:text-brand"
+            >
+              <Icon name={c.icon} size={16} className="shrink-0" />
+              <span className="flex-1 truncate">{c.label}</span>
+              {c.hint && <span className="max-w-[42%] truncate text-xs text-ink-3">{c.hint}</span>}
+              {i === current && <span aria-hidden>↵</span>}
+            </button>
+          ))}
+        </div>
+        <div className="border-t border-border px-5 py-3 text-xs text-ink-3">
+          ↑ ↓ &nbsp; Navigate &nbsp; · &nbsp; Enter &nbsp; Open &nbsp; · &nbsp; Esc &nbsp; Close
         </div>
       </div>
     </div>

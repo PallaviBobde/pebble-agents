@@ -6,7 +6,7 @@
  *  - code_execution → Anthropic's server-side Python sandbox (alongside run_javascript)
  *  - http   (web.ts)       → http_request
  *  - code   (web.ts)       → run_javascript in a Web Worker
- *  - files  (files.ts)     → read_file, list_files
+ *  - files  (files.ts)     → read_file, list_files, search_files, read_record
  *  - memory (memory.ts)    → remember
  *  - computer (computer.ts)→ run_shell, write_file, send_file, screenshot, click, type_text, press_key, scroll
  *  - connectors (connectors.ts) → github/slack/notion API calls
@@ -15,10 +15,10 @@
  * To remove one: delete it from SKILL_TOOLS.
  */
 import type { Agent, Skill } from "@/types/domain";
-import type { AnyTool } from "../claude";
-import { newTurn } from "../approval";
-import { webFetchToolType, webSearchToolType } from "../aiConfig";
-import { errorMessage } from "../runError";
+import type { AnyTool } from "@/lib/models/claude";
+import { newTurn } from "@/lib/security/approval";
+import { webFetchToolType, webSearchToolType } from "@/lib/models/aiConfig";
+import { errorMessage } from "@/lib/shared/runError";
 import { httpTool, jsTool } from "./web";
 import { fileTools } from "./files";
 import { rememberTool } from "./memory";
@@ -27,8 +27,8 @@ import { computerTools } from "./computer";
 import { connectorTools } from "./connectors";
 import { UNTRUSTED_OUTPUT, fenceUntrusted, shellOutputHasContent } from "./untrusted";
 import type { ClientTool, Executor, ToolContext, ToolInput, ToolOutput } from "./types";
-import { logger } from "../log";
-import { isRestricted } from "../agentPermissions";
+import { logger } from "@/lib/platform/log";
+import { isRestricted } from "@/lib/security/agentPermissions";
 import { scopedGitHubTools } from "./githubScoped";
 
 export type { ClientTool, Executor, ToolContext, ToolImage, ToolInput, ToolOutput } from "./types";
@@ -100,17 +100,42 @@ export function buildTools(agent: Agent): AssembledTools {
   return { defs, executors };
 }
 
+/** Add tools to an assembled set. A name clash is a bug, never a silent override. */
+export function addTools(defs: AnyTool[], executors: Record<string, Executor>, tools: ClientTool[]): void {
+  for (const t of tools) {
+    if (defs.some((d) => d.name === t.def.name)) throw new Error("Duplicate tool name.");
+    defs.push(t.def);
+    executors[t.def.name] = t.run;
+  }
+}
+
 /**
  * Tools the Claude Code CLI already has natively (Bash, Read, Write,
  * WebFetch…). Everything else an agent has — memory, connectors, send_file,
  * desktop control — reaches the CLI over the tool bridge.
  */
-const CLI_NATIVE = new Set(["run_shell", "read_file", "list_files", "write_file", "http_request", "run_javascript"]);
+const CLI_NATIVE = new Set([
+  "run_shell",
+  "read_file",
+  "list_files",
+  "search_files",
+  "write_file",
+  "http_request",
+  "run_javascript",
+]);
 
-export function buildCliBridgeTools(agent: Agent): AssembledTools {
+export function buildCliBridgeTools(
+  agent: Agent,
+  provider: "codex" | "claude-code" = "claude-code",
+  headless = false,
+): AssembledTools {
   if (isRestricted(agent)) return { defs: [], executors: {} };
   const { defs, executors } = buildTools(agent);
-  const keep = (name: string) => !CLI_NATIVE.has(name) && !!executors[name];
+  if (provider === "codex" && executors.run_shell && !agent.skills.some((s) => s.kind === "files")) {
+    addTools(defs, executors, fileTools);
+  }
+  const keep = (name: string) =>
+    (provider === "codex" || !CLI_NATIVE.has(name)) && !(headless && name === "schedule_routine") && !!executors[name];
   return {
     defs: defs.filter((d) => "input_schema" in d && keep(d.name)),
     executors: Object.fromEntries(Object.entries(executors).filter(([n]) => keep(n))),
@@ -124,6 +149,7 @@ export async function runTool(
   executors: Record<string, Executor>,
   ctx: ToolContext,
 ): Promise<ToolOutput> {
+  ctx.signal?.throwIfAborted();
   const exec = Object.prototype.hasOwnProperty.call(executors, name) ? executors[name] : undefined;
   if (isRestricted(ctx.agent) && name !== "compare_github_branch" && name !== "open_github_draft_pr") {
     return "Error: This operation is not allowed for this assistant.";

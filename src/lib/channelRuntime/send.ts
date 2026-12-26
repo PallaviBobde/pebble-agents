@@ -1,9 +1,9 @@
 /** Outbound messages and the shared bits every channel module reads. */
 import type { Agent, Channel, Gap } from "@/types/domain";
-import type { ChannelRef } from "../approval";
-import { invoke } from "../platform";
+import type { ChannelRef } from "@/lib/security/approval";
+import { invoke } from "@/lib/platform";
 import { useChannelRuntime } from "@/stores/channelRuntime";
-import { logger } from "../log";
+import { logger } from "@/lib/platform/log";
 
 export interface InboundMessage {
   channel_id: string;
@@ -13,7 +13,7 @@ export interface InboundMessage {
   text: string;
   kind: "message" | "callback";
   mentioned?: boolean;
-  files: { file_ref: string; name: string }[];
+  files: { file_ref: string; name: string; voice?: boolean }[];
 }
 
 export const rt = () => useChannelRuntime.getState();

@@ -1,13 +1,13 @@
 import { useState } from "react";
 import clsx from "clsx";
-import { PageBody, PageHeader } from "@/components/Shell";
+import { PageBody, PageHeader } from "@/components/Page";
 import { TABS } from "@/components/navTabs";
 import { Button, Card, Badge, EmptyState, Modal, StatusDot } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { useRuns } from "@/stores/runs";
 import { useGaps } from "@/stores/gaps";
-import { fmtUsd, fmtTokens, relativeTime, fmtDuration } from "@/lib/format";
-import { groupRuns, type PackEntry } from "@/lib/runGroups";
+import { fmtUsd, fmtTokens, relativeTime, fmtDuration } from "@/lib/shared/format";
+import { groupRuns, type PackEntry } from "@/lib/ui/runGroups";
 import { useDialog } from "@/hooks/useDialog";
 import type { Run } from "@/types/domain";
 

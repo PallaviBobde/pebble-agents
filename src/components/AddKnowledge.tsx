@@ -4,9 +4,9 @@ import { Button, Field, Modal } from "./ui";
 import { Icon } from "./Icon";
 import { useGaps } from "@/stores/gaps";
 import { useMemory, type MemoryOwner } from "@/stores/memory";
-import { extractText, KNOWLEDGE_ACCEPT, ExtractError } from "@/lib/extractText";
+import { extractText, KNOWLEDGE_ACCEPT, ExtractError } from "@/lib/knowledge/extractText";
 import { prepareDoc } from "@/lib/knowledge";
-import { isRestricted } from "@/lib/agentPermissions";
+import { isRestricted } from "@/lib/security/agentPermissions";
 
 /**
  * Who gets the item, encoded as `pack:<id>` (shared by every agent in the

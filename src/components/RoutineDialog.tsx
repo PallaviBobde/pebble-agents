@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useGaps } from "@/stores/gaps";
 import { useRoutines } from "@/stores/routines";
-import { isValidCron, nextRun } from "@/lib/cron";
-import { readSchedule, WEEKDAYS, type ScheduleFrequency } from "@/lib/routineSchedule";
-import { isRestricted } from "@/lib/agentPermissions";
+import { isValidCron, nextRun } from "@/lib/shared/cron";
+import { readSchedule, WEEKDAYS, type ScheduleFrequency } from "@/lib/routines/describe";
+import { isRestricted } from "@/lib/security/agentPermissions";
 import type { Routine } from "@/types/domain";
 import { Button, Field, Modal } from "./ui";
 

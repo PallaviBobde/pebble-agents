@@ -5,14 +5,21 @@ import { useGaps } from "@/stores/gaps";
 import { useSettings } from "@/stores/settings";
 import { useGitHubPermissions, GITHUB_PERMISSION_STORAGE } from "@/stores/githubPermissions";
 import { buildCliBridgeTools, buildTools, runTool } from "@/lib/tools";
-import { setApprover } from "@/lib/approval";
-import { runAgentHeadless, runAgentTurn } from "@/lib/agentRun";
-import { collectBackup, validateBackup } from "@/lib/backup";
-import { teamFor } from "@/lib/pack";
+import { setApprover } from "@/lib/security/approval";
+import { runAgentHeadless, runAgentTurn } from "@/lib/engine/agentRun";
+import { collectBackup, validateBackup } from "@/lib/packs/backup";
+import { teamFor } from "@/lib/engine/packTurn";
 import type { Agent } from "@/types/domain";
 
 const httpFetch = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/http", () => ({ httpFetch }));
+vi.mock("@/lib/platform", () => ({
+  isDesktop: () => true,
+  invoke: async (command: string, args: unknown) => {
+    if (command === "approval_token") return "approved";
+    if (command === "http_fetch") return httpFetch(args);
+    throw new Error("Unexpected command " + command);
+  },
+}));
 
 const grant = { repository: "acme/notes", base: "main", token: "github_pat_test_secret", allowDrafts: true };
 const proposal = { head: "fix/notes", title: "Improve notes", body: "Make notes clearer." };
@@ -76,6 +83,7 @@ describe("restricted GitHub assistants", () => {
     expect(writes).toHaveLength(1);
     expect(writes[0]).toMatchObject({
       method: "POST",
+      approval: "approved",
       url: "https://api.github.com/repos/acme/notes/pulls",
       followRedirects: false,
     });

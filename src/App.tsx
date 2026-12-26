@@ -1,34 +1,35 @@
 import { lazy, Suspense, useEffect, type ReactElement, type ReactNode } from "react";
 import { HashRouter, Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
-import { Shell } from "./components/Shell";
-import { ErrorBoundary } from "./components/ErrorBoundary";
-import { Spinner } from "./components/ui";
-import { useSettings } from "./stores/settings";
-import { startScheduler } from "./lib/scheduler";
-import { startUpdateChecks } from "./stores/update";
-import { initChannelListener, resumeChannels, syncKeepAwake } from "./lib/channelRuntime";
+import { Shell } from "@/components/Shell";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { Spinner } from "@/components/ui";
+import { useSettings } from "@/stores/settings";
+import { startScheduler } from "@/lib/routines/scheduler";
+import { startUpdateChecks } from "@/stores/update";
+import { initChannelListener, resumeChannels, syncKeepAwake } from "@/lib/channelRuntime";
 
-import { HomeView } from "./views/Home";
-import { GapsView } from "./views/Gaps";
-import { AgentsView } from "./views/Agents";
-import { OnboardingView } from "./views/Onboarding";
+import { HomeView } from "@/views/Home";
+import { GapsView } from "@/views/Gaps";
+import { AgentsView } from "@/views/Agents";
+import { OnboardingView } from "@/views/Onboarding";
 
 // The agent page carries the chat and its Markdown renderer; Settings carries
 // the backup and runtime tooling. Neither is needed to paint the first screen.
-const AgentDetailView = lazy(() => import("./views/AgentDetail").then((m) => ({ default: m.AgentDetailView })));
-const PackChatView = lazy(() => import("./views/PackChat").then((m) => ({ default: m.PackChatView })));
-const SettingsView = lazy(() => import("./views/Settings").then((m) => ({ default: m.SettingsView })));
-const MarketplaceView = lazy(() => import("./views/Marketplace").then((m) => ({ default: m.MarketplaceView })));
-const ArchitectView = lazy(() => import("./views/Architect").then((m) => ({ default: m.ArchitectView })));
-const KnowledgeView = lazy(() => import("./views/Knowledge").then((m) => ({ default: m.KnowledgeView })));
-const RemoteView = lazy(() => import("./views/Remote").then((m) => ({ default: m.RemoteView })));
-const SchedulesView = lazy(() => import("./views/Schedules").then((m) => ({ default: m.SchedulesView })));
-const TerminalView = lazy(() => import("./views/Terminal").then((m) => ({ default: m.TerminalView })));
-const RunsView = lazy(() => import("./views/Runs").then((m) => ({ default: m.RunsView })));
-const ObservabilityView = lazy(() => import("./views/Observability").then((m) => ({ default: m.ObservabilityView })));
-const WorkshopView = lazy(() => import("./views/Workshop").then((m) => ({ default: m.WorkshopView })));
-const GapEditorView = lazy(() => import("./views/workshop/GapEditor").then((m) => ({ default: m.GapEditorView })));
-const MemoryView = lazy(() => import("./views/Memory").then((m) => ({ default: m.MemoryView })));
+const AgentDetailView = lazy(() => import("@/views/AgentDetail").then((m) => ({ default: m.AgentDetailView })));
+const PackChatView = lazy(() => import("@/views/PackChat").then((m) => ({ default: m.PackChatView })));
+const SettingsView = lazy(() => import("@/views/Settings").then((m) => ({ default: m.SettingsView })));
+const MarketplaceView = lazy(() => import("@/views/Marketplace").then((m) => ({ default: m.MarketplaceView })));
+const ArchitectView = lazy(() => import("@/views/Architect").then((m) => ({ default: m.ArchitectView })));
+const KnowledgeView = lazy(() => import("@/views/Knowledge").then((m) => ({ default: m.KnowledgeView })));
+const RemoteView = lazy(() => import("@/views/Remote").then((m) => ({ default: m.RemoteView })));
+const OfficeView = lazy(() => import("@/views/Office").then((m) => ({ default: m.OfficeView })));
+const SchedulesView = lazy(() => import("@/views/Schedules").then((m) => ({ default: m.SchedulesView })));
+const TerminalView = lazy(() => import("@/views/Terminal").then((m) => ({ default: m.TerminalView })));
+const RunsView = lazy(() => import("@/views/Runs").then((m) => ({ default: m.RunsView })));
+const ObservabilityView = lazy(() => import("@/views/Observability").then((m) => ({ default: m.ObservabilityView })));
+const WorkshopView = lazy(() => import("@/views/Workshop").then((m) => ({ default: m.WorkshopView })));
+const GapEditorView = lazy(() => import("@/views/workshop/GapEditor").then((m) => ({ default: m.GapEditorView })));
+const MemoryView = lazy(() => import("@/views/Memory").then((m) => ({ default: m.MemoryView })));
 
 function Loading() {
   return (
@@ -78,9 +79,19 @@ export function App() {
   // Background services: routine scheduler + live channel message handler.
   useEffect(() => {
     if (!onboarded) return;
-    const stop = startScheduler();
-    void initChannelListener().then(resumeChannels);
-    return stop;
+    let mounted = true;
+    let stop: (() => void) | undefined;
+    // An immediately due routine should see its paired phone on the first tick.
+    void initChannelListener()
+      .then(() => (mounted ? resumeChannels() : undefined))
+      .catch((error) => console.error("Could not start phone access", error))
+      .finally(() => {
+        if (mounted) stop = startScheduler();
+      });
+    return () => {
+      mounted = false;
+      stop?.();
+    };
   }, [onboarded]);
 
   // Looks for a newer signed release; the sidebar offers it when there is one.
@@ -99,6 +110,7 @@ export function App() {
         <RouteBoundary>
           <Routes>
             <Route path="/" element={<HomeView />} />
+            <Route path="/office" element={lazyRoute(<OfficeView />)} />
             <Route path="/gaps" element={<GapsView />} />
             <Route path="/gaps/:id" element={lazyRoute(<GapEditorView />)} />
             <Route path="/agents" element={<AgentsView />} />

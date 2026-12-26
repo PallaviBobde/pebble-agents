@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HashRouter, MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { BackButton, BackLink } from "@/components/Shell";
+import { BackButton, BackLink } from "@/components/Page";
 
 /** Shows where we are, and lets a test open a page the way a click would. */
 function Where() {

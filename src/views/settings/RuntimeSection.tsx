@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { Badge, Button, Card, CardHeader } from "@/components/ui";
 import { useClaudeCode } from "@/hooks/useClaudeCode";
 import { useSettings } from "@/stores/settings";
-import { detectCodex } from "@/lib/claudeCode";
+import { detectCodex } from "@/lib/cli/claudeCode";
 
 /** One selectable runtime: title, blurb, status badge and a radio mark. */
 function Choice({
@@ -46,6 +46,7 @@ function Choice({
 }
 
 export function RuntimeSection() {
+  const provider = useSettings((s) => s.provider);
   const runtime = useSettings((s) => s.runtime);
   const setRuntime = useSettings((s) => s.setRuntime);
   const apiKey = useSettings((s) => s.apiKey);
@@ -68,7 +69,7 @@ export function RuntimeSection() {
           selected={runtime === "codex"}
           onSelect={() => setRuntime("codex")}
           title="Codex CLI (ChatGPT)"
-          body="Uses your ChatGPT sign-in and its Codex allowance."
+          body="Uses your ChatGPT sign-in. Enable Files to search folders or Computer to run commands and control the desktop with approval."
           badge={
             <Badge tone={codexStatus?.signed_in ? "success" : "warn"}>
               {!desktop
@@ -158,6 +159,15 @@ export function RuntimeSection() {
           </div>
         )}
 
+        {provider && (
+          <Choice
+            selected={runtime === "library"}
+            onSelect={() => setRuntime("library")}
+            title={provider.model}
+            body="Manage this connection in Settings → Models."
+            badge={<Badge>{provider.kind}</Badge>}
+          />
+        )}
         {/* Optional fallback: the metered API. */}
         <Choice
           selected={runtime === "api"}

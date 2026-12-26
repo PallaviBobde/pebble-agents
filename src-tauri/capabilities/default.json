@@ -11,6 +11,7 @@
     "core:window:allow-start-dragging",
     "dialog:default",
     "fs:default",
+    "fs:allow-write-file",
     {
       "identifier": "fs:allow-read-text-file",
       "allow": [
@@ -121,7 +122,9 @@
         },
         {
           "url": "mailto:*"
-        }
+        },
+        { "url": "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility" },
+        { "url": "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture" }
       ]
     }
   ]

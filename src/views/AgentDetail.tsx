@@ -1,12 +1,14 @@
-import { lazy, Suspense, useState, type ComponentType } from "react";
+import { lazy, Suspense, type ComponentType } from "react";
 import { BotFace } from "@/components/BotFace";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { presenceOf } from "@/lib/ui/presence";
+import { usePresence } from "@/stores/presence";
 import { useGaps } from "@/stores/gaps";
 import type { Agent } from "@/types/domain";
 import { Button, EmptyState, Spinner, Tabs } from "@/components/ui";
-import { BackButton, PageBody } from "@/components/Shell";
+import { BackButton, PageBody } from "@/components/Page";
 import { Icon } from "@/components/Icon";
-import { isRestricted } from "@/lib/agentPermissions";
+import { isRestricted } from "@/lib/security/agentPermissions";
 import { Chat } from "./agent/Chat";
 
 const ConfigTab = lazy(() => import("./agent/ConfigTab").then((m) => ({ default: m.ConfigTab })));
@@ -25,15 +27,21 @@ const TABS: { id: Tab; label: string; icon: string; Body: ComponentType<{ agent:
 
 export function AgentDetailView() {
   const { id = "" } = useParams();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const { state } = useLocation();
+  const live = usePresence();
   const agent = useGaps((s) => s.findAgent(id)?.agent);
   const gap = useGaps((s) => s.findAgent(id)?.gap);
   const updateAgent = useGaps((s) => s.updateAgent);
   const requestedTab = TABS.find((item) => item.id === params.get("tab"))?.id;
-  const [customize, setCustomize] = useState(!!requestedTab);
-  const [tab, setTab] = useState<Tab>(requestedTab ?? "config");
+  const customize = !!requestedTab;
+  const setTab = (tab?: Tab) => {
+    const next = new URLSearchParams(params);
+    if (tab) next.set("tab", tab);
+    else next.delete("tab");
+    setParams(next, { replace: true, state });
+  };
   if (!agent || !gap)
     return (
       <PageBody>
@@ -48,7 +56,7 @@ export function AgentDetailView() {
   const tabs = TABS.filter((item) =>
     restricted ? item.id !== "skills" && item.id !== "knowledge" : item.id !== "permissions",
   );
-  const selected = tabs.find((item) => item.id === tab) ?? tabs[0];
+  const selected = tabs.find((item) => item.id === requestedTab) ?? tabs[0];
   const Body = selected.Body;
   const groupPath = `/agents/pack/${gap.id}`;
   const fromGroup =
@@ -58,10 +66,10 @@ export function AgentDetailView() {
       : null;
   return (
     <div className="flex h-screen flex-col">
-      <div className="border-b border-border bg-bg px-5 lg:px-7" data-tauri-drag-region>
-        <div className="flex min-h-[80px] items-center gap-3 py-3">
+      <div className="border-b border-border bg-bg px-3 sm:px-5 lg:px-7" data-tauri-drag-region>
+        <div className="flex min-h-[72px] items-center gap-2 sm:gap-3 py-3">
           <BackButton fallback={fromGroup ?? "/agents"} label={fromGroup ? gap.name : "Chats"} />
-          <BotFace name={agent.name} size={38} />
+          <BotFace name={agent.name} size={44} mood={presenceOf(agent, live).mood} />
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-base font-semibold">{agent.name}</h1>
             <p className="mt-0.5 truncate text-sm text-ink-3">{agent.role}</p>
@@ -74,9 +82,13 @@ export function AgentDetailView() {
           <Button
             variant={customize ? "primary" : "ghost"}
             icon={customize ? "message" : "settings"}
-            onClick={() => setCustomize(!customize)}
+            aria-label={customize ? "Back to chat" : "Customize"}
+            className="shrink-0 px-3"
+            aria-expanded={customize}
+            onClick={() => setTab(customize ? undefined : "config")}
           >
-            {customize ? "Back to chat" : "Customize"}
+            <span className="hidden sm:inline">{customize ? "Back to chat" : "Customize"}</span>
+            <span className="sm:hidden">{customize ? "Chat" : "Edit"}</span>
           </Button>
         </div>
         {customize && <Tabs tabs={tabs} value={selected.id} onChange={setTab} className="-mb-px" />}
@@ -90,7 +102,7 @@ export function AgentDetailView() {
       </div>
       {customize && (
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-3xl space-y-6 px-6 py-6">
+          <div className="mx-auto w-full max-w-3xl space-y-6 p-4 sm:p-6">
             <div className="flex flex-wrap items-center gap-3 rounded-xl bg-surface p-4">
               <Link to={`/remote?agent=${agent.id}`} className="btn-outline">
                 <Icon name="phone" size={15} />

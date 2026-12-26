@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { deferredStorage, discardPendingWrites, flushPendingWrites, getSaveFailed } from "@/lib/persistStorage";
+import {
+  deferredStorage,
+  discardPendingWrites,
+  flushPendingWrites,
+  getSaveFailed,
+} from "@/lib/platform/persistStorage";
 
 const storage = deferredStorage<{ n: number }>();
 const value = (n: number) => ({ state: { n }, version: 0 });

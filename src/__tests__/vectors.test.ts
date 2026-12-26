@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
-import { __setVectorStoreForTests, embed, type VectorStore } from "@/lib/embeddings";
+import { __setVectorStoreForTests, embed, type VectorStore } from "@/lib/knowledge/embeddings";
 import { prepareDoc, retrieveAsync } from "@/lib/knowledge";
 
 // A stand-in for the local model that counts how often it actually runs.
