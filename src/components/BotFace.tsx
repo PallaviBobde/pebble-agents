@@ -1,15 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import clsx from "clsx";
 import { lookOf } from "@/lib/ui/botLook";
-import type { Act } from "./world/buddies";
-
-/** Three.js is large, so it arrives after the page does. Without WebGL there is nothing to fetch it for. */
-const world = () => (typeof WebGL2RenderingContext === "undefined" ? undefined : import("./world/buddies"));
+import { perform, portrait, type Act } from "./world/buddies";
 
 /** At this size and up a face is alive; below it, movement would only be noise. */
 const LIVE_SIZE = 34;
 
-function useCharacter(name: string, kind: "face" | "body", act: Act, live = true) {
+function useCharacter(name: string, kind: "face" | "body", act: Partial<Act>, live = true) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const now = useRef(act);
   const stage = useRef<{ poke: () => void }>(undefined);
@@ -17,19 +14,11 @@ function useCharacter(name: string, kind: "face" | "body", act: Act, live = true
     now.current = act;
   });
   useEffect(() => {
-    let stop: (() => void) | undefined;
-    let gone = false;
-    if (live)
-      void world()?.then(({ perform }) => {
-        if (gone || !canvas.current) return;
-        const show = perform(canvas.current, name, kind, () => now.current);
-        stage.current = show;
-        stop = show?.stop;
-      });
-    return () => {
-      gone = true;
-      stop?.();
-    };
+    if (!canvas.current) return;
+    if (!live) return portrait(canvas.current, name);
+    const show = perform(canvas.current, name, kind, () => ({ mood: "idle", ...now.current }));
+    stage.current = show;
+    return show?.stop;
   }, [name, kind, live]);
   return { canvas, poke: () => stage.current?.poke() };
 }
@@ -46,28 +35,19 @@ export function BotFace({
   mood?: Act["mood"];
   className?: string;
 }) {
-  const live = size >= LIVE_SIZE;
-  const { canvas } = useCharacter(name, "face", { mood }, live);
-  const [picture, setPicture] = useState<string>();
-  useEffect(() => {
-    let gone = false;
-    if (!live) void world()?.then(({ portrait }) => !gone && setPicture(portrait(name)));
-    return () => {
-      gone = true;
-    };
-  }, [name, live]);
+  const { canvas } = useCharacter(name, "face", { mood }, size >= LIVE_SIZE);
   return (
     <span
       aria-hidden
       className={clsx("bot-face", className)}
       style={{ width: size, height: size, "--coat": lookOf(name).color } as React.CSSProperties}
     >
-      {live ? <canvas ref={canvas} /> : picture && <img src={picture} alt="" />}
+      <canvas ref={canvas} />
     </span>
   );
 }
 
-/** A whole character, alive: it plays, works, talks and looks at the pointer. Click it and it jumps for joy. */
+/** A whole character, alive: it works, talks and celebrates. Click it and it jumps for joy. */
 export function Buddy({
   name,
   mood = "idle",

@@ -111,7 +111,9 @@ export function HomeView() {
   const navigate = useNavigate();
   // Whoever is busy comes first, so there is always something going on in the window.
   const busy = (a: Agent) => Number(live.turns.some((t) => t.agentId === a.id) || !!live.waiting[a.id]);
-  const onShow = [...people].sort((a, b) => busy(b) - busy(a)).slice(0, 6);
+  const chosen = [...people].sort((a, b) => busy(b) - busy(a)).slice(0, 6);
+  // In their usual order, so nobody changes desks when somebody starts work.
+  const onShow = people.filter((a) => chosen.includes(a));
   return (
     <div className="mx-auto w-full max-w-5xl space-y-7 px-4 py-5 sm:px-7 lg:px-12 lg:py-9">
       <section

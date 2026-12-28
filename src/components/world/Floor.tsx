@@ -1,57 +1,49 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import * as THREE from "three";
 import clsx from "clsx";
 import type { Agent, Gap } from "@/types/domain";
 import { atTheTable, presenceOf, type Presence } from "@/lib/ui/presence";
 import { usePresence } from "@/stores/presence";
 import { useSettings } from "@/stores/settings";
 import { YOU, lookOf } from "@/lib/ui/botLook";
+import { BAND, TILE, ZOOM, fit, hold } from "./layout";
 import { Office, type Resident } from "./office";
 import { roomsOf } from "./rooms";
-import { canRender, show } from "./stage";
+import { canDraw, hurry, show, type View } from "./stage";
 
-const TILT = new THREE.Vector3(0.16, 0.95, 1).normalize();
-const ZOOM = { near: 0.28, far: 1.15 };
+/** Space kept clear for the title above and the hint below. */
+const EDGE = { top: 92, bottom: 48, side: 16 };
+/** The height of the panel for talking to somebody. */
+const PANEL = 250;
+/** Tiles across for the view from outside: wider than any window it is shown in. */
+const WIDE = 96;
 
-/** Through the door: lower, close enough to fill a wide window with one room. */
-const DOOR = new THREE.Vector3(0.06, 0.42, 1).normalize();
-const RIGHT = new THREE.Vector3(0, 1, 0).cross(TILT).normalize();
-const UP = TILT.clone().cross(RIGHT);
-
-interface Tag {
-  el: HTMLElement;
-  /** Room signs hold their ground; people's labels move for them. */
-  fixed: boolean;
-  /** Middle of the bottom edge. */
+interface Eye {
+  /** 0 until the canvas has a size to fit the office into. */
+  zoom: number;
+  /** The map pixel in the top left corner. */
   x: number;
   y: number;
-  w: number;
-  h: number;
+  /** Set once a person has moved the view: from then on it is theirs. */
+  moved: boolean;
+  /** Extra height scrolled into view, so the panel does not cover who you are talking to. */
+  lift: number;
 }
 
-/** Lift labels that would cover one nearer the front. Room signs stay put. */
-function declutter(tags: Tag[]) {
-  const people = tags.filter((t) => !t.fixed).sort((a, b) => b.y - a.y);
-  people.forEach((tag, i) => {
-    const inTheWay = people.slice(0, i).filter((o) => Math.abs(o.x - tag.x) < (o.w + tag.w) / 2);
+/** Lift bubbles that would cover one nearer the front. */
+function declutter(bubbles: { el: HTMLElement; x: number; y: number; w: number; h: number }[]) {
+  bubbles.sort((a, b) => b.y - a.y);
+  bubbles.forEach((bubble, i) => {
+    const inTheWay = bubbles.slice(0, i).filter((o) => Math.abs(o.x - bubble.x) < (o.w + bubble.w) / 2);
+    const from = bubble.y;
     for (const o of inTheWay.sort((a, b) => b.y - a.y))
-      if (tag.y > o.y - o.h - 2 && tag.y - tag.h < o.y + 2) tag.y = o.y - o.h - 3;
+      if (bubble.y > o.y - o.h - 2 && bubble.y - bubble.h < o.y + 2) bubble.y = o.y - o.h - 3;
+    bubble.el.style.transform = bubble.y === from ? "" : `translateY(${bubble.y - from}px)`;
   });
 }
 
-/** How far back the camera must stand to see every corner of the floor. */
-function fit(corners: THREE.Vector3[], camera: THREE.PerspectiveCamera): number {
-  const tall = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.9;
-  return Math.max(
-    ...corners.map(
-      (c) => c.dot(TILT) + Math.max(Math.abs(c.dot(RIGHT)) / (tall * camera.aspect), Math.abs(c.dot(UP)) / tall),
-    ),
-  );
-}
-
 /**
- * The office, live. Drag to look around and scroll to zoom when it is `roam`;
- * otherwise it is a view through the door.
+ * The office, live. The whole floor is in view and holds still; scroll to zoom and drag
+ * to look around when it is `roam`. Otherwise it is one room, seen through the window.
  */
 export function Floor({
   gaps,
@@ -74,8 +66,9 @@ export function Floor({
   const canvas = useRef<HTMLCanvasElement>(null);
   const tags = useRef<HTMLDivElement>(null);
   const office = useRef<Office>(undefined);
-  const view = useRef({ zoom: 1, x: 0, z: 0, following: true });
-  const [works] = useState(canRender);
+  const view = useRef<View>(undefined);
+  const eye = useRef<Eye>({ zoom: 0, x: 0, y: 0, moved: false, lift: 0 });
+  const [works] = useState(canDraw);
   // The floor is rebuilt only when who works here changes, not when they do something.
   const staff = rooms.map((r) => `${r.id}:${r.color}:${r.agents.map((a) => `${a.id}/${a.name}`).join()}`).join("|");
 
@@ -96,7 +89,7 @@ export function Floor({
             id: agent.id,
             look: lookOf(agent.name),
             mood: presence.mood,
-            table: index < 0 ? undefined : { index, count: meeting.length },
+            table: index < 0 ? undefined : { index },
           },
         });
       }
@@ -108,7 +101,6 @@ export function Floor({
     latest.current = { people, selected };
     for (const p of people.values()) office.current?.set(p.resident);
     office.current?.visit(selected);
-    if (selected) view.current.following = true;
   }, [people, selected]);
 
   useEffect(() => {
@@ -119,66 +111,77 @@ export function Floor({
         color: r.color,
         people: r.agents.map((a) => latest.current.people.get(a.id)!.resident),
       })),
-      roam ? YOU : undefined,
+      roam ? { you: YOU } : { wide: WIDE },
     );
     office.current = world;
     world.visit(latest.current.selected);
-    const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 200);
-    const look = new THREE.Vector3();
-    const at = new THREE.Vector3();
-    const size = world.size();
-    const corners = [-1, 1].flatMap((x) =>
-      [-1, 1].flatMap((z) => [0, 2].map((y) => new THREE.Vector3((x * size.w) / 2, y - 0.35, (z * size.d) / 2))),
-    );
-    let distance = 0;
-    const lifted = new WeakMap<HTMLElement, number>();
-    const stop = show({
-      canvas: canvas.current,
-      scene: world.scene,
-      camera,
-      update: (dt, time) => {
-        world.update(dt, time);
-        const v = view.current;
-        const whole = roam
-          ? fit(corners, camera)
-          : size.w / 2 / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect) + size.d * 0.3;
-        const id = latest.current.selected;
-        const close = v.following && id && world.above(id, at);
-        const k = dt ? 1 - Math.exp(-dt * 3.2) : 1;
-        look.lerp(close ? at.set(at.x, 0.5, at.z + 0.8) : at.set(v.x, 0.35, v.z + (roam ? 0 : 0.7)), k);
-        const want = close ? Math.min(whole, 8.5) : whole * v.zoom;
-        distance = distance ? distance + (want - distance) * k : want;
-        camera.position.copy(look).addScaledVector(roam ? TILT : DOOR, distance);
-        camera.lookAt(look);
-        tags.current?.classList.toggle("from-afar", distance > 24);
-        const { clientWidth, clientHeight } = canvas.current!;
-        const placed: Tag[] = [];
-        for (const el of tags.current?.querySelectorAll<HTMLElement>("[data-tag]") ?? []) {
-          const key = el.dataset.tag!;
-          const room = key.startsWith("room:") && world.plans.find((p) => p.id === key.slice(5));
-          if (room) at.set(room.x, 1.45, room.z - room.d / 2);
-          else if (!world.above(key, at)) continue;
-          at.project(camera);
-          placed.push({
-            el,
-            fixed: !!room,
-            x: ((at.x + 1) / 2) * clientWidth,
-            y: ((1 - at.y) / 2) * clientHeight,
-            w: el.offsetWidth,
-            h: el.offsetHeight,
-          });
+    const { w, h } = world.size;
+    const el = canvas.current;
+    let shown = "";
+    const place = (dt: number, ratio: number) => {
+      const { clientWidth: width, clientHeight: height } = el;
+      const e = eye.current;
+      if (!roam) {
+        const desks = world.plan.rooms[0].seats.length;
+        e.zoom = Math.max(1, Math.min(fit(width, height, desks * 4 * TILE, h, ratio), height / h));
+        e.x = (w * e.zoom - width) / 2;
+        e.y = 0;
+        return false;
+      }
+      if (!e.moved || !e.zoom) {
+        const room = [width - 2 * EDGE.side, height - EDGE.top - EDGE.bottom] as const;
+        e.zoom = fit(...room, w, h, ratio);
+        e.x = e.y = -Infinity;
+      }
+      const at = latest.current.selected && world.where(latest.current.selected);
+      e.x = hold(e.x, width, w * e.zoom, EDGE.side, EDGE.side);
+      e.y = hold(e.y, height, h * e.zoom, EDGE.top, EDGE.bottom);
+      const want = at ? Math.max(0, (at.y + 12) * e.zoom - e.y - (height - PANEL)) : 0;
+      const gap = want - e.lift;
+      e.lift = Math.abs(gap) < 0.5 ? want : e.lift + gap * (dt ? 1 - Math.exp(-dt * 7) : 1);
+      return e.lift !== want;
+    };
+    view.current = {
+      canvas: el,
+      frame: (g, dt, time, ratio) => {
+        const walking = world.update(dt, time);
+        const easing = place(dt, ratio);
+        const e = eye.current;
+        const whole = (n: number) => Math.round(n * ratio) / ratio;
+        const [x, y] = [whole(e.x), whole(e.y + e.lift)];
+        const scale = e.zoom * ratio;
+        g.setTransform(scale, 0, 0, scale, -x * ratio, -y * ratio);
+        world.draw(g, time, latest.current.selected);
+
+        const box = tags.current;
+        if (!box) return walking || easing;
+        const zoom = String(e.zoom);
+        if (shown !== zoom) {
+          shown = zoom;
+          box.style.setProperty("--zoom", `${zoom}px`);
+          box.classList.toggle("from-afar", e.zoom < 1.8);
         }
-        declutter(placed);
-        for (const { el, x: free, y: high, w, h } of placed) {
-          const x = Math.max(w / 2 + 4, Math.min(clientWidth - w / 2 - 4, free));
-          const y = Math.max(h + 4, high);
-          const was = lifted.get(el) ?? y;
-          const eased = was + (y - was) * (dt ? 1 - Math.exp(-dt * 14) : 1);
-          lifted.set(el, eased);
-          el.style.transform = `translate(-50%, -100%) translate(${x}px, ${eased}px)`;
+        const bubbles: Parameters<typeof declutter>[0] = [];
+        const all = [...box.querySelectorAll<HTMLElement>("[data-tag]")].map((tag) => {
+          const bubble = tag.querySelector<HTMLElement>(".bubble");
+          return { tag, bubble, w: bubble?.offsetWidth ?? 0, h: bubble?.offsetHeight ?? 0 };
+        });
+        for (const { tag, bubble, w: bw, h: bh } of all) {
+          const key = tag.dataset.tag!;
+          const room = key.startsWith("room:") && world.plan.rooms.find((r) => r.id === key.slice(5));
+          const at = room ? { x: (room.x + room.w / 2) * TILE, y: (room.y - BAND + 0.5) * TILE } : world.where(key);
+          if (!at) continue;
+          const [left, top] = [whole(at.x * e.zoom - x), whole(at.y * e.zoom - y)];
+          tag.style.transform = room
+            ? `translate(-50%, -50%) translate(${left}px, ${top}px)`
+            : `translate(-50%, -100%) translate(${left}px, ${top}px)`;
+          if (bubble) bubbles.push({ el: bubble, x: left, y: top - 32 * e.zoom, w: bw, h: bh });
         }
+        declutter(bubbles);
+        return walking || easing;
       },
-    });
+    };
+    const stop = show(view.current);
     return () => {
       stop();
       office.current = undefined;
@@ -191,24 +194,33 @@ export function Floor({
   useEffect(() => {
     const el = canvas.current;
     if (!roam || !el) return;
-    const zoom = (e: WheelEvent) => {
-      e.preventDefault();
-      const v = view.current;
-      v.following = false;
-      v.zoom = Math.min(ZOOM.far, Math.max(ZOOM.near, v.zoom * Math.exp(e.deltaY * 0.002)));
+    const zoom = (event: WheelEvent) => {
+      event.preventDefault();
+      const e = eye.current;
+      const box = el.getBoundingClientRect();
+      const [px, py] = [event.clientX - box.x, event.clientY - box.y];
+      const next = Math.min(ZOOM.most, Math.max(ZOOM.least, e.zoom * Math.exp(-event.deltaY * 0.003)));
+      // Whatever is under the pointer stays under it.
+      e.x = ((e.x + px) / e.zoom) * next - px;
+      e.y = ((e.y + py) / e.zoom) * next - py;
+      e.zoom = next;
+      e.moved = true;
+      if (view.current) hurry(view.current);
     };
     el.addEventListener("wheel", zoom, { passive: false });
     return () => el.removeEventListener("wheel", zoom);
   }, [roam]);
 
-  const drag = (e: React.PointerEvent) => {
-    if (!roam || !e.buttons) return;
-    const v = view.current;
-    v.following = false;
-    const bounds = office.current?.size();
-    const limit = (n: number, max: number) => Math.min(max, Math.max(-max, n));
-    v.x = limit(v.x - e.movementX * 0.022 * v.zoom, (bounds?.w ?? 0) / 2);
-    v.z = limit(v.z - e.movementY * 0.03 * v.zoom, (bounds?.d ?? 0) / 2);
+  const drag = (event: React.PointerEvent) => {
+    if (!roam || !event.buttons) return;
+    const e = eye.current;
+    const { w, h } = office.current?.size ?? { w: 0, h: 0 };
+    // With the whole floor in view there is nowhere to go, and it keeps fitting the window.
+    if (w * e.zoom > event.currentTarget.clientWidth || h * e.zoom > event.currentTarget.clientHeight - EDGE.top)
+      e.moved = true;
+    e.x -= event.movementX;
+    e.y -= event.movementY;
+    if (view.current) hurry(view.current);
   };
 
   return (
@@ -244,11 +256,13 @@ export function Floor({
               </span>
             )}
             {mood === "sleep" && <span className="zzz">z z z</span>}
+            {works && <span className="person-body" />}
             {(names || says || !works) && <span className="person-name">{agent.name}</span>}
           </button>
         ))}
         {works && roam && (
-          <span data-tag="you" className="person person-floating">
+          <span data-tag="you" className="person person-floating pointer-events-none">
+            <span className="person-body" />
             <span className="person-name person-you">{userName || "You"}</span>
           </span>
         )}

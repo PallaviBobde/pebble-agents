@@ -149,13 +149,14 @@ model, prompt, skills (built-in abilities and connected services), and
 is edited in two places.
 
 - **Workbench** — what's live, what ran, what it cost, and what's left to set up
-- **Office** — your team, live, in 3D. Every pack has a room. Agents play when
-  they are free, run to their desk when they get work, meet at the table when
+- **Office** — your team, live, in pixel art. Every pack has a room and they
+  share a kitchen. Agents rest, stroll and get coffee when they are free, run
+  to their desk when they get work, meet at the table when
   they help each other, raise a hand when they need your OK and nap when
   paused. Click one to walk over, see its steps and talk. It shows only what is
   really happening
 - **Agents** — every pack, each with a dropdown of its agents. Every agent
-  is a 3D character of its own, the same everywhere. Click a pack
+  is an animal character of its own, the same everywhere. Click a pack
   to talk to the whole pack (see *Pack chat* below); click an agent to talk
   to that agent alone. An agent's own page has chat (streaming, tool-use
   loop, live progress), setup (prompt, model, runtime), skills and connected

@@ -1,120 +1,233 @@
-/** Where everything in the office stands. Plain numbers in metres: x to the right, z toward the viewer. */
+/** Where everything in the office stands. A grid of 16-pixel tiles: x to the right, y toward the viewer. */
+export const TILE = 16;
+/** The wall across the top of a row of rooms: its cap, then two tiles of face. */
+export const BAND = 3;
+/** Open floor along the front of every row, so people can get from room to room. */
+const HALL = 1;
+const DESK_W = 4;
+const DESK_D = 4;
+const WALL = 1;
+export const KITCHEN = "kitchen";
+
+export type Direction = "up" | "down" | "left" | "right";
+
 export interface Point {
   x: number;
-  z: number;
+  y: number;
+}
+
+/** A tile where somebody can be, and how they are when they get there. */
+export interface Spot extends Point {
+  face: Direction;
+  sit?: boolean;
+  kind: "desk" | "table" | "ask" | "coffee" | "sofa" | "water" | "look" | "stroll";
+}
+
+export type PropName =
+  "desk" | "chair" | "table" | "plant" | "cooler" | "counter" | "fridge" | "shelf" | "hearth" | "sofa";
+
+export interface Prop extends Point {
+  name: PropName;
 }
 
 export interface RoomPlan {
   id: string;
-  /** Centre of the room. */
+  /** The floor inside the walls. */
   x: number;
-  z: number;
+  y: number;
   w: number;
   d: number;
-  desks: Point[];
-  /** The open floor in front of the desks. */
-  play: { left: number; right: number; back: number; front: number };
-  table: Point;
+  /** One seat for each person, facing their screen. */
+  seats: Spot[];
+  /** Places round the meeting table, whoever called the meeting first. */
+  table: Spot[];
+  /** Things to do with nothing to do. */
+  fun: Spot[];
 }
 
-const DESK_W = 1.7;
-const DESK_D = 1.75;
-const PLAY_D = 3.3;
-const PER_ROW = 4;
-const MARGIN = 0.5;
-const GAP = 0.7;
-/** Room between rows, so a front wall does not hide the people behind it. */
-const HALL = 1.3;
-/** How far behind its desk a chair is. */
-export const SEAT = 0.5;
-const TABLE_ROOM = 2.9;
-
-export function planOffice(rooms: { id: string; people: number }[]): RoomPlan[] {
-  const columns = Math.max(1, Math.round(Math.sqrt(rooms.length)));
-  const sized = rooms.map(({ id, people }) => {
-    const across = Math.min(PER_ROW, Math.max(1, people));
-    const rows = Math.max(1, Math.ceil(people / PER_ROW));
-    return { id, people, across, rows, w: Math.max(6, across * DESK_W + 2 * MARGIN), d: rows * DESK_D + 0.9 + PLAY_D };
-  });
-  const plans: RoomPlan[] = [];
-  let z = 0;
-  for (let start = 0; start < sized.length; start += columns) {
-    const row = sized.slice(start, start + columns);
-    const depth = Math.max(...row.map((r) => r.d));
-    const width = row.reduce((sum, r) => sum + r.w, 0) + GAP * (row.length - 1);
-    let left = -width / 2;
-    for (const r of row) {
-      const x = left + r.w / 2;
-      const back = z;
-      const desks = Array.from({ length: r.people }, (_, i) => {
-        const inRow = Math.min(r.across, r.people - Math.floor(i / PER_ROW) * PER_ROW);
-        return {
-          x: x + ((i % PER_ROW) - (inRow - 1) / 2) * DESK_W,
-          z: back + 1.35 + Math.floor(i / PER_ROW) * DESK_D,
-        };
-      });
-      const front = back + depth;
-      const play = {
-        left: left + MARGIN,
-        right: left + r.w - MARGIN,
-        back: back + r.rows * DESK_D + 0.75,
-        front: front - 0.45,
-      };
-      plans.push({
-        id: r.id,
-        x,
-        z: back + depth / 2,
-        w: r.w,
-        d: depth,
-        desks,
-        play,
-        table: { x: play.right - TABLE_ROOM / 2 + 0.1, z: (play.back + play.front) / 2 + 0.25 },
-      });
-      left += r.w + GAP;
-    }
-    z += depth + HALL;
-  }
-  // Centre the whole floor on the origin.
-  const shift = (z - HALL) / 2;
-  for (const p of plans) {
-    p.z -= shift;
-    p.table.z -= shift;
-    p.play.back -= shift;
-    p.play.front -= shift;
-    for (const d of p.desks) d.z -= shift;
-  }
-  return plans;
+export interface OfficePlan {
+  w: number;
+  h: number;
+  rooms: RoomPlan[];
+  props: Prop[];
+  /** Tiles with floor, by y * w + x. */
+  floor: Uint8Array;
+  /** Tiles a person can walk across. */
+  open: Uint8Array;
 }
 
-export const seatAt = (desk: Point): Point => ({ x: desk.x, z: desk.z - SEAT });
-
-/** Standing places round the table, the one who called the meeting at the back. */
-export function tablePlace(table: Point, index: number, count: number): Point & { face: number } {
-  const spread =
-    count <= 1 ? 0 : index === 0 ? 0 : (index % 2 ? -1 : 1) * (count === 2 ? 1.15 : 1.35) * Math.ceil(index / 2);
-  const angle = Math.PI + Math.max(-2.3, Math.min(2.3, spread));
-  const x = table.x + Math.sin(angle) * 1.02;
-  const z = table.z + Math.cos(angle) * 1.02;
-  return { x, z, face: Math.atan2(table.x - x, table.z - z) };
-}
-
-/** The open floor left of the table, where people play. */
-export function playground(room: RoomPlan) {
-  return { ...room.play, right: room.play.right - TABLE_ROOM };
-}
-
-/** A way from one place to another that goes round the desks, through the aisles. */
-export function route(room: RoomPlan, from: Point, to: Point): Point[] {
-  const hall = room.play.back;
-  const path: Point[] = [];
-  const amongDesks = (p: Point) => p.z < hall - 0.05;
-  const aisle = (p: Point) => {
-    const lanes = room.desks.flatMap((d) => [d.x - DESK_W / 2, d.x + DESK_W / 2]);
-    return lanes.reduce((best, x) => (Math.abs(x - p.x) < Math.abs(best - p.x) ? x : best), lanes[0] ?? p.x);
+/**
+ * Rooms side by side in rows, joined by a hall, with a kitchen everybody shares.
+ * `wide` is one long room instead, at least that many tiles across, to look into from outside.
+ */
+export function planOffice(people: { id: string; people: number }[], wide = 0): OfficePlan {
+  const perRow = wide ? 6 : 4;
+  const sized = people.map((r) => ({
+    ...r,
+    w: Math.max(10, Math.min(perRow, r.people) * DESK_W + 2),
+    d: Math.max(1, Math.ceil(r.people / perRow)) * DESK_D + 3 + HALL,
+  }));
+  if (!wide) sized.push({ id: KITCHEN, people: 0, w: 14, d: 8 });
+  const across = (row: typeof sized) => row.reduce((sum, r) => sum + r.w, 0) + WALL * (row.length - 1);
+  // However many rows make the floor closest to the shape of a window.
+  const shape = (rows: (typeof sized)[]) =>
+    Math.max(
+      Math.max(...rows.map(across)) / 1.5,
+      rows.reduce((sum, row) => sum + BAND + Math.max(...row.map((r) => r.d)), 0),
+    );
+  const rows = Array.from({ length: wide ? 1 : sized.length }, (_, n) =>
+    Array.from({ length: n + 1 }, (_, i) =>
+      sized.slice(Math.round((i * sized.length) / (n + 1)), Math.round(((i + 1) * sized.length) / (n + 1))),
+    ),
+  ).reduce((best, next) => (shape(next) < shape(best) ? next : best));
+  const inside = Math.max(wide, ...rows.map(across));
+  const depths = rows.map((row) => Math.max(...row.map((r) => r.d)));
+  const w = inside + 2 * WALL;
+  const h = depths.reduce((sum, d) => sum + d + BAND, 0) + WALL;
+  const plan: OfficePlan = { w, h, rooms: [], props: [], floor: new Uint8Array(w * h), open: new Uint8Array(w * h) };
+  const fill = (grid: Uint8Array, x: number, y: number, width: number, depth: number, value: number) => {
+    for (let j = y; j < y + depth; j++) grid.fill(value, j * w + x, j * w + x + width);
   };
-  if (amongDesks(from) && amongDesks(to) && Math.hypot(from.x - to.x, from.z - to.z) < 0.3) return [to];
-  if (amongDesks(from)) path.push({ x: aisle(from), z: from.z }, { x: aisle(from), z: hall });
-  if (amongDesks(to)) path.push({ x: aisle(to), z: hall }, { x: aisle(to), z: to.z });
-  path.push(to);
-  return path;
+  const put = (name: PropName, x: number, y: number, width: number, depth: number) => {
+    plan.props.push({ name, x, y });
+    fill(plan.open, x, y, width, depth, 0);
+  };
+
+  let y = 0;
+  rows.forEach((row, n) => {
+    const d = depths[n];
+    y += BAND;
+    fill(plan.floor, WALL, y, inside, d, 1);
+    // A doorway through the wall to the row behind.
+    if (n) fill(plan.floor, WALL, y - BAND, 2, BAND, 1);
+    let x = WALL;
+    let spare = inside - across(row);
+    row.forEach((r, i) => {
+      const extra = Math.ceil(spare / (row.length - i));
+      spare -= extra;
+      const room: RoomPlan = { id: r.id, x, y, w: r.w + extra, d, seats: [], table: [], fun: [] };
+      if (i < row.length - 1) fill(plan.floor, x + room.w, y, WALL, d - HALL, 0);
+      plan.rooms.push(room);
+      x += room.w + WALL;
+    });
+    y += d;
+  });
+  plan.open.set(plan.floor);
+
+  for (const room of plan.rooms) {
+    if (room.id === KITCHEN) {
+      kitchen(room, put);
+      continue;
+    }
+    const count = sized.find((r) => r.id === room.id)!.people;
+    const desks = Math.min(perRow, Math.max(1, count));
+    const left = room.x + 2 + Math.floor((room.w - 2 - desks * DESK_W) / 2);
+    for (let i = 0; i < count; i++) {
+      const dx = left + (i % perRow) * DESK_W;
+      const dy = room.y + Math.floor(i / perRow) * DESK_D;
+      put("desk", dx, dy, 3, 2);
+      put("chair", dx + 1, dy + 2, 1, 1);
+      room.seats.push({ x: dx + 1, y: dy + 2, face: "up", sit: true, kind: "desk" });
+    }
+    const tx = room.x + Math.floor(room.w / 2);
+    const ty = room.y + Math.max(1, Math.ceil(count / perRow)) * DESK_D;
+    put("table", tx, ty, 3, 2);
+    room.table = (
+      [
+        [-1, 0, "right"],
+        [3, 0, "left"],
+        [1, -1, "down"],
+        [1, 2, "up"],
+        [0, -1, "down"],
+        [2, -1, "down"],
+        [0, 2, "up"],
+        [2, 2, "up"],
+        [-1, 1, "right"],
+        [3, 1, "left"],
+      ] as const
+    ).map(([ox, oy, face]) => ({ x: tx + ox, y: ty + oy, face, kind: "table" }));
+    if (wide) {
+      // Something to see and do on either side of the desks.
+      const things = [
+        ["plant", 1, "water"],
+        ["shelf", 2, "look"],
+        ["cooler", 1, "coffee"],
+      ] as const;
+      for (let i = 0; i < 12; i++) {
+        const [name, width, kind] = things[i % 3];
+        const x = i % 2 ? left + desks * DESK_W + 1 + (i >> 1) * 5 : left - 4 - (i >> 1) * 5;
+        if (x < room.x || x + width > room.x + room.w) continue;
+        put(name, x, room.y, width, 1);
+        room.fun.push({ x, y: room.y + 1, face: "up", kind });
+      }
+      continue;
+    }
+    // The left strip is kept clear at the back: that is where a doorway may be.
+    put("plant", room.x, ty, 1, 1);
+    room.fun.push({ x: room.x, y: ty + 1, face: "up", kind: "water" });
+    if (left + desks * DESK_W < room.x + room.w) {
+      const cx = room.x + room.w - 1;
+      put("cooler", cx, room.y, 1, 1);
+      room.fun.push({ x: cx, y: room.y + 1, face: "up", kind: "coffee" });
+    }
+  }
+  return plan;
+}
+
+function kitchen(room: RoomPlan, put: (name: PropName, x: number, y: number, w: number, d: number) => void) {
+  const x = room.x + Math.floor((room.w - 14) / 2);
+  const { y } = room;
+  const look = (dx: number, kind: Spot["kind"] = "look") => room.fun.push({ x: x + dx, y: y + 1, face: "up", kind });
+  put("counter", x + 2, y, 4, 1);
+  look(2, "coffee");
+  look(4);
+  put("fridge", x + 6, y, 1, 1);
+  look(6);
+  put("shelf", x + 8, y, 2, 1);
+  look(8);
+  put("hearth", x + 11, y, 3, 1);
+  look(11);
+  look(13);
+  put("sofa", x + 4, y + 4, 3, 1);
+  for (const dx of [4, 5, 6]) room.fun.push({ x: x + dx, y: y + 4, face: "down", sit: true, kind: "sofa" });
+  put("plant", x + 8, y + 4, 1, 1);
+  room.fun.push({ x: x + 8, y: y + 5, face: "up", kind: "water" });
+}
+
+/** The shortest way between two tiles. Chairs and sofas can be left and reached, but not crossed. */
+export function route({ w, open }: Pick<OfficePlan, "w" | "open">, from: Point, to: Point): Point[] | undefined {
+  const start = from.y * w + from.x;
+  const goal = to.y * w + to.x;
+  const cameFrom = new Int32Array(open.length).fill(-1);
+  cameFrom[start] = start;
+  const queue = [start];
+  for (let i = 0; i < queue.length && cameFrom[goal] < 0; i++) {
+    const at = queue[i];
+    // The edge of the plan is always wall, so a step can never wrap round to the next row.
+    for (const next of [at - w, at + w, at - 1, at + 1]) {
+      if (next < 0 || next >= open.length || cameFrom[next] >= 0 || (!open[next] && next !== goal)) continue;
+      cameFrom[next] = at;
+      queue.push(next);
+    }
+  }
+  if (cameFrom[goal] < 0) return undefined;
+  const path: Point[] = [];
+  for (let at = goal; at !== start; at = cameFrom[at]) path.push({ x: at % w, y: Math.floor(at / w) });
+  return path.reverse();
+}
+
+/** CSS pixels to a map pixel. Below the least, faces are hard to tell apart: a big office scrolls instead. */
+export const ZOOM = { least: 0.8, most: 6 };
+/** The zoom that shows it all, rounded down to whole screen pixels when that costs next to nothing. */
+export function fit(width: number, height: number, w: number, h: number, ratio: number): number {
+  const all = Math.min(width / w, height / h);
+  const even = Math.floor(all * ratio) / ratio;
+  return Math.max(ZOOM.least, Math.min(ZOOM.most, even > all * 0.92 ? even : all));
+}
+
+/** Centre what fits, and stop at the walls for what does not. */
+export function hold(at: number, view: number, size: number, before: number, after: number): number {
+  const spare = view - before - after - size;
+  if (spare >= 0) return -(before + spare / 2);
+  return Math.max(-before, Math.min(size + after - view, at));
 }
