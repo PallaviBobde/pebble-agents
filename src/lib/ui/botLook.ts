@@ -1,10 +1,36 @@
-/** What an agent looks like, from its name. The body itself is built in components/world/character.ts. */
+/** What an agent looks like, from its name. The body is painted in components/world/figure.ts. */
+
+export const SPECIES = [
+  "cat",
+  "fox",
+  "bear",
+  "rabbit",
+  "frog",
+  "panda",
+  "koala",
+  "raccoon",
+  "owl",
+  "dog",
+  "penguin",
+  "mouse",
+] as const;
+const OUTFITS = ["hoodie", "shirt", "dungarees", "jumper", "tee", "jacket"] as const;
+const EXTRAS = ["none", "none", "glasses", "headphones", "beanie", "cap", "bow", "scarf"] as const;
+
+export type Species = (typeof SPECIES)[number];
 
 export interface Look {
+  species: Species;
+  /** Which of its species' coats, counted round. */
+  coat: number;
+  outfit: (typeof OUTFITS)[number];
+  extra: (typeof EXTRAS)[number];
   color: string;
-  /** Which hat, 0-15, in the order of HATS in character.ts. */
-  hat?: number;
+  accent: string;
 }
+
+const COLORS = ["#e8694f", "#4f8df5", "#3fa27c", "#f0b03f", "#8b6fd8", "#e07aa6", "#3d4a6b", "#4fb3bf", "#b8653f"];
+const ACCENTS = ["#fff4dc", "#ffd166", "#2f3550", "#9be0c8", "#ffb4a2"];
 
 export function botHash(s: string): number {
   let h = 2166136261;
@@ -12,7 +38,7 @@ export function botHash(s: string): number {
   return h >>> 0;
 }
 
-/** Who wears which hat, in the order of HATS in character.ts. Anyone else gets one from their name. */
+/** Who is what, in the order of SPECIES and round again, so a team is a mix. Anyone else is decided by their name. */
 const CAST = [
   ["muse"],
   ["scout", "trend", "prospect"],
@@ -33,24 +59,34 @@ const CAST = [
 ];
 const KNOWN = new Map(CAST.flatMap((names, hat) => names.map((name) => [name, hat] as const)));
 
-const COATS = [
-  "#EFD9BC",
-  "#F2A98A",
-  "#8FC7E8",
-  "#A9D08E",
-  "#C8A8E6",
-  "#F4C95D",
-  "#F29BB0",
-  "#7FCFBF",
-  "#D9A877",
-  "#9DB2F2",
-];
+const looks = new Map<string, Look>();
 
-/** The same name always looks the same, everywhere. */
+/** The same name always looks the same, everywhere, and is always the same object. */
 export function lookOf(name: string): Look {
   const key = name.trim().toLowerCase();
-  const hash = botHash(key);
-  return { color: COATS[(hash >>> 8) % COATS.length], hat: KNOWN.get(key) ?? hash % CAST.length };
+  let look = looks.get(key);
+  if (!look) {
+    const hash = botHash(key);
+    const pick = <T>(from: readonly T[], turn: number) => from[(hash >>> turn) % from.length];
+    look = {
+      species: SPECIES[(KNOWN.get(key) ?? hash) % SPECIES.length],
+      coat: hash >>> 5,
+      outfit: pick(OUTFITS, 8),
+      extra: pick(EXTRAS, 12),
+      color: pick(COLORS, 16),
+      accent: pick(ACCENTS, 20),
+    };
+    looks.set(key, look);
+  }
+  return look;
 }
+
 /** You, in the office. */
-export const YOU: Look = { color: "#FFFFFF" };
+export const YOU: Look = {
+  species: "cat",
+  coat: 2,
+  outfit: "hoodie",
+  extra: "headphones",
+  color: "#4f8df5",
+  accent: "#fff4dc",
+};

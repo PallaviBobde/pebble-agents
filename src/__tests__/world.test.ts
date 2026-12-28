@@ -1,7 +1,6 @@
-import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { planOffice, playground, route, seatAt, tablePlace } from "@/components/world/layout";
-import { poseFor, type Action } from "@/components/world/character";
+import { fit, hold, planOffice, route, type OfficePlan } from "@/components/world/layout";
+import { paintFigure } from "@/components/world/figure";
 import { Office } from "@/components/world/office";
 import { roomsOf } from "@/components/world/rooms";
 import { lookOf } from "@/lib/ui/botLook";
@@ -18,38 +17,49 @@ const turn = (agentId: string, extra: Partial<LiveTurn> = {}): LiveTurn => ({
   ...extra,
 });
 
+const plans = [[1], [2, 5], [3, 4, 5, 4, 2], [12, 1, 1, 7, 3, 9, 2]].flatMap((sizes) => {
+  const rooms = sizes.map((people, i) => ({ id: `${i}`, people }));
+  return [planOffice(rooms), planOffice(rooms, 96)].map((plan) => ({ plan, sizes }));
+});
+const spots = (plan: OfficePlan) => plan.rooms.flatMap((r) => [...r.seats, ...r.table, ...r.fun]);
+
 describe("office layout", () => {
-  it("keeps rooms apart and everything inside its own room, for any team sizes", () => {
-    for (const sizes of [[1], [2, 5], [3, 4, 5, 4, 2], [12, 1, 1, 7, 3, 9, 2]]) {
-      const plans = planOffice(sizes.map((people, i) => ({ id: `${i}`, people })));
-      plans.forEach((a, i) => {
-        for (const b of plans.slice(i + 1))
-          expect(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.z - b.z) >= (a.d + b.d) / 2).toBe(true);
-        expect(a.desks).toHaveLength(sizes[i]);
-        const ground = playground(a);
-        expect(ground.right).toBeGreaterThan(ground.left + 1);
-        const places = [...a.desks.map(seatAt), ...[0, 1, 2, 3].map((n) => tablePlace(a.table, n, 4))];
-        for (const p of places) {
-          expect(Math.abs(p.x - a.x)).toBeLessThan(a.w / 2);
-          expect(Math.abs(p.z - a.z)).toBeLessThan(a.d / 2);
+  it("keeps rooms apart, with a seat for everyone, for any team sizes", () => {
+    for (const { plan, sizes } of plans) {
+      plan.rooms.forEach((a, i) => {
+        for (const b of plan.rooms.slice(i + 1))
+          expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.d <= b.y || b.y + b.d <= a.y).toBe(true);
+        for (const p of [...a.seats, ...a.table, ...a.fun]) {
+          expect(p.x >= a.x && p.x < a.x + a.w).toBe(true);
+          expect(p.y >= a.y && p.y < a.y + a.d).toBe(true);
         }
+        if (i < sizes.length) expect(a.seats).toHaveLength(sizes[i]);
       });
     }
   });
 
-  it("walks round desks, never through one", () => {
-    const [room] = planOffice([{ id: "r", people: 8 }]);
-    for (const desk of room.desks) {
-      let at = { x: room.play.left, z: room.play.front };
-      for (const to of route(room, at, seatAt(desk))) {
-        for (let k = 0; k <= 1; k += 0.05) {
-          const p = { x: at.x + (to.x - at.x) * k, z: at.z + (to.z - at.z) * k };
-          for (const d of room.desks) expect(Math.abs(p.x - d.x) < 0.55 && Math.abs(p.z - d.z) < 0.26).toBe(false);
+  it("has a way from every seat to every place, one tile at a time and round the furniture", () => {
+    for (const { plan } of plans) {
+      const from = plan.rooms[0].seats[0];
+      for (const to of spots(plan)) {
+        for (const path of [route(plan, from, to), route(plan, to, from)]) {
+          expect(path, `${to.kind} at ${to.x},${to.y}`).toBeDefined();
+          const all = path!;
+          for (const step of all.slice(0, -1)) expect(plan.open[step.y * plan.w + step.x]).toBe(1);
+          for (let i = 1; i < all.length; i++)
+            expect(Math.abs(all[i].x - all[i - 1].x) + Math.abs(all[i].y - all[i - 1].y)).toBe(1);
         }
-        at = to;
       }
-      expect(at).toEqual(seatAt(desk));
     }
+  });
+
+  it("shows the whole floor when it fits and never scrolls past the walls", () => {
+    expect(fit(1040, 700, 500, 300, 2)).toBe(2);
+    expect(fit(1200, 700, 500, 300, 1)).toBeCloseTo(2.333);
+    expect(fit(300, 300, 900, 900, 2)).toBe(0.8);
+    expect(hold(999, 1000, 600, 100, 100)).toBe(-200);
+    expect(hold(-999, 1000, 2000, 100, 50)).toBe(-100);
+    expect(hold(9999, 1000, 2000, 100, 50)).toBe(1050);
   });
 
   it("gives teams a room each and puts lone agents together", () => {
@@ -61,60 +71,57 @@ describe("office layout", () => {
 });
 
 describe("life in the office", () => {
-  it("runs to the desk for work, to the table for a hand-off, and back to play", () => {
-    const person = (id: string) => ({ id, look: lookOf(id), mood: "idle" as const });
-    const office = new Office([{ id: "r", color: "#888", people: [person("a"), person("b")] }], undefined, 1);
-    const [room] = office.plans;
+  const person = (id: string) => ({ id, look: lookOf(id), mood: "idle" as const });
+  const open = () => new Office([{ id: "r", color: "#888", people: [person("a"), person("b")] }]);
+  const feet = (p: { x: number; y: number }) => ({ x: (p.x + 0.5) * 16, y: (p.y + 1) * 16 - 2 });
+
+  it("runs to the desk for work, to the table for a hand-off, and back to leisure", () => {
+    const office = open();
+    const [room] = office.plan.rooms;
     let time = 0;
     const live = (seconds: number) => {
       for (let t = 0; t < seconds; t += 0.04) office.update(0.04, (time += 0.04));
     };
-    const where = (id: string) => {
-      const at = new Vector3();
-      office.above(id, at);
-      return at;
-    };
-    live(4);
+    live(60);
     office.set({ ...person("a"), mood: "work" });
-    live(8);
-    expect(where("a")).toMatchObject(seatAt(room.desks[0]));
-    office.set({ ...person("a"), mood: "talk", table: { index: 0, count: 2 } });
-    office.set({ ...person("b"), mood: "work", table: { index: 1, count: 2 } });
-    live(8);
-    const { x, z } = tablePlace(room.table, 1, 2);
-    expect(where("b")).toMatchObject({ x, z });
+    live(12);
+    expect(office.where("a")).toEqual(feet(room.seats[0]));
+    office.set({ ...person("a"), mood: "talk", table: { index: 0 } });
+    office.set({ ...person("b"), mood: "work", table: { index: 1 } });
+    live(12);
+    expect(office.where("a")).toEqual(feet(room.table[0]));
+    expect(office.where("b")).toEqual(feet(room.table[1]));
     office.set(person("a"));
     office.set(person("b"));
-    live(60);
-    for (const id of ["a", "b"]) {
-      expect(Math.abs(where(id).x - room.x)).toBeLessThan(room.w / 2);
-      expect(Math.abs(where(id).z - room.z)).toBeLessThan(room.d / 2);
+    const { w, floor } = office.plan;
+    for (let i = 0; i < 200; i++) {
+      live(1);
+      for (const id of ["a", "b"]) {
+        const at = office.where(id)!;
+        expect(floor[Math.floor((at.y - 1) / 16) * w + Math.floor(at.x / 16)]).toBe(1);
+      }
     }
   });
 
-  it("has a finite pose for every action at any moment", () => {
-    const actions: Action[] = [
-      "stand",
-      "walk",
-      "run",
-      "type",
-      "think",
-      "talk",
-      "listen",
-      "wave",
-      "raise",
-      "cheer",
-      "hop",
-      "dance",
-      "stretch",
-      "sit",
-      "sleep",
-      "sad",
-      "plug",
-    ];
-    for (const action of actions)
-      for (let t = 0; t < 20; t += 0.37)
-        expect(Object.values(poseFor(action, t, 0.5)).every(Number.isFinite), action).toBe(true);
+  it("covers the same ground whatever the frame rate, and is simply there under reduced motion", () => {
+    const after = (step: number, frames: number) => {
+      const office = open();
+      office.set({ ...person("a"), mood: "ask" });
+      for (let i = 1; i <= frames; i++) office.update(step, i * step);
+      return office.where("a")!;
+    };
+    expect(after(1 / 120, 12).x).toBeCloseTo(after(1 / 20, 2).x);
+    const [room] = open().plan.rooms;
+    expect(after(0, 1)).toEqual(feet({ x: room.seats[0].x + 1, y: room.seats[0].y }));
+  });
+
+  it("can draw anybody", () => {
+    for (let i = 0; i < 300; i++)
+      for (const view of ["front", "back", "side"] as const) {
+        const dots = paintFigure(lookOf(`agent ${i}`), { view, step: i % 3 });
+        expect(dots.filter(Boolean).length).toBeGreaterThan(200);
+        expect(dots.every((c) => c === "" || /^#[0-9a-f]{6}$/.test(c))).toBe(true);
+      }
   });
 });
 

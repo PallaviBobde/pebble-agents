@@ -113,7 +113,7 @@ function LiveStatus({
         <Buddy
           name={author}
           mood={helping ? "talk" : running ? "work" : writing ? "talk" : "think"}
-          face={helping ? 0.6 : 0}
+          face={helping ? "right" : undefined}
           className={helping ? "h-28 w-24" : "h-24 w-20"}
         />
         {helping && asks.map((ask) => <Helper key={ask.id} {...ask} />)}
@@ -143,7 +143,7 @@ function Helper({ teammate, status, answer }: Ask) {
       <Buddy
         name={teammate}
         mood={busy ? (presence?.turn ? presence.mood : "think") : status === "error" ? "oops" : "done"}
-        face={-0.6}
+        face="left"
         says={
           busy ? presence?.says || "On it!" : status === "error" ? "I couldn't do it." : spoken(answer, 60) || "Done!"
         }

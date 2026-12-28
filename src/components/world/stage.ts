@@ -1,47 +1,23 @@
-import * as THREE from "three";
-
-/**
- * One WebGL context draws every 3D view in the app and copies each into its own
- * canvas. Browsers allow only a handful of contexts, and a chat, a header and
- * the office can all be on screen together.
- */
+/** One clock for every character and office on screen. */
 export interface View {
   canvas: HTMLCanvasElement;
-  scene: THREE.Scene;
-  camera: THREE.PerspectiveCamera;
-  /** Move things on. `dt` is 0 when the person asked for reduced motion. */
-  update: (dt: number, time: number) => void;
+  /**
+   * Move things on and draw them, `ratio` canvas pixels to a CSS pixel. `dt` is 0 when the
+   * person asked for reduced motion. Returns whether anything is travelling.
+   */
+  frame: (context: CanvasRenderingContext2D, dt: number, time: number, ratio: number) => boolean;
 }
 
-const FRAME_MS = 1000 / 45;
-const MAX_PIXEL_RATIO = 2;
-/** A full-window office at retina size is more pixels than a small laptop can fill smoothly. */
-const MAX_PIXELS = 1.5e6;
+/** Smooth while something travels. A sprite standing still changes only a few times a second. */
+const MOVING_MS = 1000 / 60;
+const STILL_MS = 1000 / 15;
 
-let renderer: THREE.WebGLRenderer | null | undefined;
-const views = new Set<View>();
+const views = new Map<View, { last: number; moving: boolean }>();
 const onScreen = new WeakSet<Element>();
-let frame = 0;
-let last = 0;
+let request = 0;
 
-/** Null where WebGL is missing (tests, very old machines): callers show a drawn face instead. */
-function getRenderer(): THREE.WebGLRenderer | null {
-  if (renderer !== undefined) return renderer;
-  try {
-    renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power" });
-    renderer.setPixelRatio(1);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.NeutralToneMapping;
-    renderer.toneMappingExposure = 1.05;
-    renderer.setScissorTest(true);
-  } catch {
-    renderer = null;
-  }
-  return renderer;
-}
-
-export const canRender = () => typeof WebGL2RenderingContext !== "undefined" && getRenderer() !== null;
+/** False in tests and anywhere else without a canvas: callers show names and buttons alone. */
+export const canDraw = () => typeof CanvasRenderingContext2D !== "undefined";
 
 const stillness = typeof window === "undefined" ? undefined : window.matchMedia?.("(prefers-reduced-motion: reduce)");
 
@@ -55,87 +31,51 @@ const watcher =
         }
       });
 
-function fitTo(camera: THREE.PerspectiveCamera, width: number, height: number) {
-  if (!height || camera.aspect === width / height) return;
-  camera.aspect = width / height;
-  camera.updateProjectionMatrix();
-}
-
-/** Draw a scene into a canvas of `width` × `height` device pixels. */
-export function draw({ canvas, scene, camera }: Omit<View, "update">, width: number, height: number) {
-  const gl = getRenderer();
+/** Match the canvas to its size on the page. */
+export function ready(canvas: HTMLCanvasElement, ratio: number): CanvasRenderingContext2D | null {
+  const width = Math.round(canvas.clientWidth * ratio);
+  const height = Math.round(canvas.clientHeight * ratio);
   const context = canvas.getContext("2d");
-  if (!gl || !context || !width || !height) return;
+  if (!context || !width || !height) return null;
   if (canvas.width !== width || canvas.height !== height) {
     canvas.width = width;
     canvas.height = height;
   }
-  const buffer = gl.domElement;
-  fitTo(camera, width, height);
-  if (buffer.width < width || buffer.height < height)
-    gl.setSize(Math.max(buffer.width, width), Math.max(buffer.height, height), false);
-  gl.setViewport(0, 0, width, height);
-  gl.setScissor(0, 0, width, height);
-  gl.setClearColor(0x000000, 0);
-  gl.render(scene, camera);
+  context.setTransform(1, 0, 0, 1, 0, 0);
   context.clearRect(0, 0, width, height);
-  context.drawImage(buffer, 0, buffer.height - height, width, height, 0, 0, width, height);
+  context.imageSmoothingEnabled = false;
+  return context;
 }
 
 function tick(now: number) {
-  frame = requestAnimationFrame(tick);
-  if (now - last < FRAME_MS - 2) return;
-  const dt = stillness?.matches ? 0 : Math.min(0.05, (now - last) / 1000);
-  last = now;
-  const ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
-  for (const view of views) {
+  request = requestAnimationFrame(tick);
+  if (document.hidden) return;
+  const ratio = window.devicePixelRatio || 1;
+  for (const [view, state] of views) {
     if (watcher && !onScreen.has(view.canvas)) continue;
-    const { clientWidth: w, clientHeight: h } = view.canvas;
-    fitTo(view.camera, w, h);
-    view.update(dt, now / 1000);
-    const scale = Math.min(ratio, Math.sqrt(MAX_PIXELS / (w * h || 1)));
-    draw(view, Math.round(w * scale), Math.round(h * scale));
+    // Two milliseconds early is on time: displays do not keep exact hours.
+    if (now - state.last < (state.moving ? MOVING_MS : STILL_MS) - 2) continue;
+    const dt = stillness?.matches ? 0 : Math.min(0.1, (now - state.last) / 1000);
+    state.last = now;
+    const context = ready(view.canvas, ratio);
+    if (context) state.moving = view.frame(context, dt, now / 1000, ratio);
   }
+}
+
+/** Ask for the next frame at once, when a person is dragging or zooming. */
+export function hurry(view: View) {
+  const state = views.get(view);
+  if (state) state.moving = true;
 }
 
 /** Keep a view drawn until the returned function is called. */
 export function show(view: View): () => void {
-  views.add(view);
+  views.set(view, { last: performance.now() - STILL_MS, moving: true });
   watcher?.observe(view.canvas);
-  if (views.size === 1) {
-    last = performance.now();
-    frame = requestAnimationFrame(tick);
-  }
+  if (views.size === 1) request = requestAnimationFrame(tick);
   return () => {
     views.delete(view);
     watcher?.unobserve(view.canvas);
-    if (views.size === 0) cancelAnimationFrame(frame);
-    dispose(view.scene);
+    if (views.size === 0) cancelAnimationFrame(request);
   };
-}
-
-export function dispose(scene: THREE.Object3D) {
-  scene.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    if (o instanceof THREE.InstancedMesh) o.dispose();
-    o.geometry.dispose();
-    for (const m of [o.material].flat() as THREE.Material[]) m.dispose();
-  });
-}
-
-/** Soft daylight with one key light. */
-export function light(scene: THREE.Scene, shadow = 0) {
-  scene.add(new THREE.HemisphereLight(0xfff6ec, 0x8a86a8, 2.1));
-  const key = new THREE.DirectionalLight(0xfff0dc, 2.3);
-  key.position.set(-3, 6, 5);
-  scene.add(key, key.target);
-  if (shadow) {
-    key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
-    key.shadow.radius = 5;
-    key.shadow.bias = -0.0004;
-    key.shadow.normalBias = 0.03;
-    Object.assign(key.shadow.camera, { left: -shadow, right: shadow, top: shadow, bottom: -shadow, far: 80 });
-  }
-  return key;
 }

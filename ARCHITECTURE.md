@@ -71,11 +71,12 @@ cases.
 engine reports to it (`trackTurn`) and so does the approval gate (`whileWaiting`); nothing
 in it is invented. `lib/ui/presence.ts` turns that into a mood and a speech bubble.
 
-`components/world/` draws it. `character.ts` builds a body and poses it from an action and
-the time, `layout.ts` is the floor plan as plain numbers, `office.ts` is everyone's
-behaviour, and `stage.ts` owns the single WebGL context every canvas shares: it draws only
-what is on screen and holds still under reduced motion. three.js loads on demand; without
-WebGL, names and buttons remain.
+`components/world/` draws it as pixel art on plain 2D canvases. `layout.ts` is the floor plan,
+a grid of tiles with paths between them; `office.ts` is everyone's behaviour; `figure.ts`
+paints an animal colleague from the `Look` their name gives them, and `person.ts` poses them;
+`furniture.ts` is the rest of the office. `stage.ts` is one clock for every canvas: it draws
+only what is on screen, slows down when nobody is walking and holds still under reduced
+motion. Without a canvas, names and buttons remain.
 
 Schedules and phone bots run in the app's page, so `backgroundThrottling` is `disabled` in
 `tauri.conf.json`: macOS otherwise suspends the page seconds after its window is hidden.
