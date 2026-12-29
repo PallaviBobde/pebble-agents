@@ -1,10 +1,19 @@
 # Forge
 
-AI agent teams for writing, coding and research, in a local-first macOS app.
+[![CI](https://github.com/gagan-baghel/forge/actions/workflows/ci.yml/badge.svg)](https://github.com/gagan-baghel/forge/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[Download Forge](https://github.com/gagan-baghel/forge/releases/latest) · [Website](https://docs-eta-sooty.vercel.app/) · [Explore ready-made packs](https://docs-eta-sooty.vercel.app/packs/)
+**Forge is a free, open-source macOS app for running teams of AI agents.** Use them for writing, coding and research. Your packs, chats and keys stay on your machine, and prompts go only to the AI provider you connect, which may charge for usage.
+
+[Download](https://github.com/gagan-baghel/forge/releases/latest) · [Website](https://docs-eta-sooty.vercel.app/) · [Ready-made packs](https://docs-eta-sooty.vercel.app/packs/) · [Contribute](#contributing)
+
+<p align="center"><img src="docs/images/office.gif" width="600" alt="The Forge office: pixel-art animal agents at their desks and walking around rooms named after their packs"></p>
 
 Chat with a whole pack to coordinate agents, or open an agent for a direct conversation. Start with **Content Studio**, **Dev Crew**, **Data Lab** or **Study Room**, then customize their skills and knowledge. Connect Telegram or Discord to reach a pack from your phone while Forge is running.
+
+| Explore ready-made teams | Chat with a whole pack |
+| --- | --- |
+| ![The Explore page, with cards for packs such as Dev Crew and Data Lab](docs/images/explore.png) | ![A group chat with the four agents of the Dev Crew pack](docs/images/pack-chat.png) |
 
 Forge organizes everything around one concept: the **GAP — Global Agent Pack**.
 A GAP is a self-contained, shareable bundle of one or more agents together with
@@ -27,6 +36,18 @@ round-trips to a single `.gap` file.
   and native, with a true terminal PTY built in.
 - **Self-contained.** One installer, no account, no telemetry. Updates come
   straight from this repo's GitHub Releases — no server of our own.
+
+## Contributing
+
+Forge is built with React, TypeScript and Rust. For most UI work you don't need
+Rust: `pnpm install`, then `pnpm dev` opens it in your browser.
+
+- **[Beginner](https://github.com/gagan-baghel/forge/labels/good%20first%20issue):** docs, pixel art and small features
+- **[Intermediate](https://github.com/gagan-baghel/forge/labels/intermediate):** new packs, accessibility, translations and notifications
+- **[Advanced](https://github.com/gagan-baghel/forge/labels/advanced):** Linux and Windows support, Slack, on-device voice input
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has the setup and pull request steps.
+[AGENTS.md](AGENTS.md) has the same essentials for AI coding agents.
 
 ## Install
 
@@ -410,10 +431,6 @@ Tauri picks the identity up from the environment, no project config needed:
 ```bash
 APPLE_SIGNING_IDENTITY="Developer ID Application: You (TEAMID)" pnpm desktop:build
 ```
-
-## Contributing
-
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) to get started.
 
 ## License
 
