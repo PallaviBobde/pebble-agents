@@ -411,7 +411,10 @@ Tauri picks the identity up from the environment, no project config needed:
 APPLE_SIGNING_IDENTITY="Developer ID Application: You (TEAMID)" pnpm desktop:build
 ```
 
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) to get started.
+
 ## License
 
-Copyright © 2026. All rights reserved. This source is proprietary and is not
-licensed for redistribution or derivative works.
+[MIT](LICENSE)
