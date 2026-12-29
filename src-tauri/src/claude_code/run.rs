@@ -368,17 +368,17 @@ mod process_tests {
             .stderr(Stdio::null());
         let mut child = c.process_group(0).spawn().expect("spawn stub");
 
+        // The shell creates the file before it writes the pid, so wait for the
+        // whole line, not just for the file.
+        let mut pid = String::new();
         for _ in 0..100 {
-            if pid_file.exists() {
+            pid = std::fs::read_to_string(&pid_file).unwrap_or_default();
+            if pid.ends_with('\n') {
                 break;
             }
             std::thread::sleep(Duration::from_millis(20));
         }
-        let grandchild: i32 = std::fs::read_to_string(&pid_file)
-            .expect("grandchild pid")
-            .trim()
-            .parse()
-            .unwrap();
+        let grandchild: i32 = pid.trim().parse().expect("grandchild pid");
 
         crate::process::stop_group(&mut child);
 
