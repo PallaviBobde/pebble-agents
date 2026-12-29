@@ -324,4 +324,6 @@ export interface Settings {
   checkedModels?: Record<string, boolean>;
   /** Groq key for phone voice notes; unset = voice off. */
   voiceKey?: string;
+  /** The model on this Mac picked for each kind of media; unset = none. */
+  localMedia?: { image?: string; video?: string; voice?: string };
 }

@@ -34,7 +34,7 @@ describe("app onboarding → workspace (end to end)", () => {
     expect(within(palette).getByPlaceholderText(/Jump to anything/i)).toBeInTheDocument();
     await waitFor(() => {
       expect(within(palette).getByText("Explore")).toBeInTheDocument();
-      expect(within(palette).getByText("Settings")).toBeInTheDocument();
+      expect(within(palette).getByText("Connection")).toBeInTheDocument();
     });
   });
 });

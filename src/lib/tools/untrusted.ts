@@ -50,7 +50,10 @@ const CLI_STATUS_LINES = [
 
 /** Whether a CLI tool result brought third-party text into the turn. */
 export function cliResultIsUntrusted(name: string, output: string | undefined): boolean {
-  if (!CLI_READERS.has(name) || !output) return false;
+  // A connected service returns other people's text too. Forge's own bridged
+  // tools mark themselves as they run.
+  const service = name.startsWith("mcp__") && !name.startsWith("mcp__forge__");
+  if ((!service && !CLI_READERS.has(name)) || !output) return false;
   const text = output.trim();
   // The CLI's own status lines and Forge's own denial text carry nothing
   // from outside; treating them as content voided every trust window.

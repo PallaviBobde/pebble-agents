@@ -14,7 +14,6 @@ import { CreateAssistant } from "@/components/CreateAssistant";
 import { Chat } from "@/views/agent/Chat";
 import * as platform from "@/lib/platform";
 import { Shell } from "@/components/Shell";
-import { KnowledgeView } from "@/views/Knowledge";
 import RoutineDialog from "@/components/RoutineDialog";
 
 beforeEach(resetStores);
@@ -78,25 +77,6 @@ describe("simple everyday flows", () => {
     ]);
   });
 
-  it("finds and previews a document with its audience", async () => {
-    const agent = assistant();
-    const user = userEvent.setup();
-    useGaps.getState().addKnowledge(agent.id, { title: "Style guide", content: "Prefer plain words.", bytes: 19 });
-    render(
-      <MemoryRouter>
-        <KnowledgeView />
-      </MemoryRouter>,
-    );
-    const search = screen.getByRole("textbox", { name: "Search documents" });
-    await user.type(search, "different");
-    expect(screen.getByText("No matching documents")).toBeVisible();
-    await user.clear(search);
-    await user.type(search, "Buddy");
-    await user.click(screen.getByRole("button", { name: /Style guide/ }));
-    expect(screen.getByRole("dialog", { name: "Style guide" })).toHaveTextContent("Prefer plain words.");
-    expect(screen.getByRole("dialog", { name: "Style guide" })).toHaveTextContent("Buddy only");
-  });
-
   it("gives every teammate in a built-in group a look of their own", () => {
     for (const { gap } of marketplaceCatalog()) {
       const looks = new Set(gap.agents.map((a) => JSON.stringify(lookOf(a.name))));
@@ -104,7 +84,7 @@ describe("simple everyday flows", () => {
     }
   });
 
-  it("keeps advanced destinations out of the main navigation until More is opened", async () => {
+  it("shows advanced pages only inside their section", async () => {
     render(
       <MemoryRouter>
         <Shell>
@@ -114,9 +94,9 @@ describe("simple everyday flows", () => {
     );
     expect(screen.getByRole("link", { name: "Chats" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Terminal" })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.click(screen.getByRole("link", { name: "Settings" }));
     expect(screen.getByRole("link", { name: "Terminal" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.click(screen.getByRole("link", { name: "Home" }));
     expect(screen.queryByRole("link", { name: "Terminal" })).not.toBeInTheDocument();
   });
 

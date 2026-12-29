@@ -12,7 +12,7 @@ describe("expired Claude Code credentials", () => {
   it("turns the CLI's expiry message into the setup-token hint", () => {
     const friendly = friendlyCcError(EXPIRED);
     expect(friendly).toContain("setup-token");
-    expect(friendly).toContain("Settings → Runtime");
+    expect(friendly).toContain("Settings → Connection");
     // The hint must not leak the raw credential chatter to the chat.
     expect(friendly).not.toContain("CLAUDE_CODE_OAUTH_TOKEN");
   });

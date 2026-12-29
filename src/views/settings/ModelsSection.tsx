@@ -1,28 +1,43 @@
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { Icon } from "@/components/Icon";
+import { Pills, Tabs } from "@/components/ui";
 import { isDesktop } from "@/lib/platform";
 import { useSettings } from "@/stores/settings";
 import { CloudImage } from "./CloudImage";
 import { VideoModels } from "./VideoModels";
 import { CloudChat } from "./models/CloudChat";
+import { LocalMedia } from "./models/LocalMedia";
 import { LocalModels } from "./models/LocalModels";
+import { LocalVoice } from "./models/LocalVoice";
 import { useTask } from "./models/useTask";
 import { VoiceSetup } from "./models/VoiceSetup";
 
-const sections = [
-  ["local", "Local"],
-  ["cloud", "Cloud chat"],
-  ["images", "Images"],
-  ["video", "Video"],
-  ["voice", "Voice"],
+const PLACES = [
+  { id: "local", label: "Local", icon: "monitor" },
+  { id: "cloud", label: "Cloud", icon: "plug" },
 ] as const;
-type Section = (typeof sections)[number][0];
+const KINDS = [
+  { id: "chat", label: "Chat", icon: "message" },
+  { id: "images", label: "Images", icon: "image" },
+  { id: "video", label: "Video", icon: "video" },
+  { id: "voice", label: "Voice", icon: "mic" },
+] as const;
+type Place = (typeof PLACES)[number]["id"];
+type Kind = (typeof KINDS)[number]["id"];
 
+/** First where a model runs, then what it makes. Local never asks for a key; Cloud never offers a download. */
 export function ModelsSection() {
   const [params, setParams] = useSearchParams();
-  const section = sections.find(([id]) => id === params.get("section"))?.[0] ?? (isDesktop() ? "local" : "cloud");
-  function select(id: Section) {
+  const section = params.get("section");
+  // Links from before the split say section=local or section=cloud for chat.
+  const legacy = PLACES.find((p) => p.id === section)?.id;
+  const place: Place =
+    legacy ?? PLACES.find((p) => p.id === params.get("where"))?.id ?? (isDesktop() ? "local" : "cloud");
+  const kind: Kind = KINDS.find((k) => k.id === section)?.id ?? "chat";
+  function select(where: Place, what: Kind) {
     const next = new URLSearchParams(params);
-    next.set("section", id);
+    next.set("where", where);
+    next.set("section", what);
     setParams(next, { replace: true });
   }
 
@@ -31,77 +46,72 @@ export function ModelsSection() {
   const connection =
     runtime === "library"
       ? provider?.model
-      : { "claude-code": "Claude Code", codex: "Codex CLI", api: "Claude API" }[runtime];
-  const panel = (id: Section) => ({
-    role: "tabpanel",
-    id: "model-panel-" + id,
-    "aria-labelledby": "model-tab-" + id,
-    hidden: section !== id,
-  });
+      : { "claude-code": "Claude Code", codex: "ChatGPT (Codex)", api: "Claude API" }[runtime];
+  const local = place === "local";
+  const shown = (p: Place, k: Kind) => p === place && k === kind;
   return (
-    <div className="space-y-4">
-      <div role="tablist" aria-label="Model tools" className="flex gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1">
-        {sections.map(([id, label], index) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            id={"model-tab-" + id}
-            aria-selected={section === id}
-            aria-controls={"model-panel-" + id}
-            tabIndex={section === id ? 0 : -1}
-            onClick={() => select(id)}
-            onKeyDown={(event) => {
-              const last = sections.length - 1;
-              const pos = {
-                Home: 0,
-                End: last,
-                ArrowLeft: index ? index - 1 : last,
-                ArrowRight: index === last ? 0 : index + 1,
-              }[event.key];
-              if (pos === undefined) return;
-              event.preventDefault();
-              select(sections[pos][0]);
-              document.getElementById("model-tab-" + sections[pos][0])?.focus();
-            }}
-            className="h-9 min-w-fit flex-1 rounded-lg px-2 text-[13px] font-medium text-ink-2 hover:text-ink aria-selected:bg-surface aria-selected:text-ink aria-selected:shadow-sm"
-          >
-            {label}
-          </button>
-        ))}
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Pills label="Where models run" options={PLACES} value={place} onChange={(p) => select(p, kind)} />
+        <p className="text-[13px] text-ink-3">
+          {local ? "Free and private. Runs on this Mac." : "Runs on a company’s computers. Needs an account or a key."}
+        </p>
       </div>
+      <Tabs
+        tabs={[...KINDS]}
+        value={kind}
+        onChange={(k) => select(place, k)}
+        className="border-b border-border pb-px"
+      />
 
-      {(section === "cloud" || section === "local") && (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
-          <span className="min-w-0 break-all text-ink-2">
-            Workspace default <strong className="ml-1 text-ink">{connection ?? "Choose a model"}</strong>
+      {kind === "chat" && (
+        <p className="flex flex-wrap gap-x-3 text-[13px] text-ink-2">
+          <span className="min-w-0 break-all">
+            Your assistants use <strong className="text-ink">{connection ?? "no model yet"}</strong>
           </span>
           {task.busy && (
             <span role="status" className="text-brand-2">
               {task.busy}…
             </span>
           )}
-        </div>
-      )}
-      <div {...panel("local")} className="space-y-4">
-        <LocalModels active={section === "local"} task={task} onUseCloud={() => select("cloud")} />
-      </div>
-      <div {...panel("cloud")}>
-        <CloudChat task={task} />
-      </div>
-      {(section === "local" || section === "cloud") && (
-        <p className="text-xs leading-relaxed text-ink-3">
-          The default applies to chat, paired messages and schedules. Assistants with a fixed connection keep it.
-          Library models support text and approved tools. They cannot see screenshots.
         </p>
       )}
-      <div {...panel("images")}>
+      <div hidden={!shown("local", "chat")} className="space-y-4">
+        <LocalModels active={shown("local", "chat")} task={task} onUseCloud={() => select("cloud", "chat")} />
+      </div>
+      <div hidden={!shown("cloud", "chat")} className="space-y-4">
+        <Link to="/settings" className="card flex items-center gap-3 p-4 hover:border-brand/60">
+          <Icon name="plug" size={18} className="shrink-0 text-brand" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium">Claude or ChatGPT account</span>
+            <span className="block text-[13px] text-ink-3">Sign in with a plan you already have.</span>
+          </span>
+          <Icon name="chevron" size={14} className="text-ink-3" />
+        </Link>
+        <CloudChat task={task} />
+      </div>
+      {kind === "chat" && (
+        <p className="text-xs leading-relaxed text-ink-3">
+          This is used for chats, phone messages and schedules. An assistant with its own connection keeps it. These
+          models work with text and cannot see your screen.
+        </p>
+      )}
+      <div hidden={!shown("local", "images")} className="space-y-4">
+        <LocalMedia kind="image" active={shown("local", "images")} />
+      </div>
+      <div hidden={!shown("cloud", "images")}>
         <CloudImage />
       </div>
-      <div {...panel("video")}>
+      <div hidden={!shown("local", "video")} className="space-y-4">
+        <LocalMedia kind="video" active={shown("local", "video")} />
+      </div>
+      <div hidden={!shown("cloud", "video")}>
         <VideoModels />
       </div>
-      <div {...panel("voice")}>
+      <div hidden={!shown("local", "voice")}>
+        <LocalVoice active={shown("local", "voice")} task={task} />
+      </div>
+      <div hidden={!shown("cloud", "voice")}>
         <VoiceSetup />
       </div>
     </div>

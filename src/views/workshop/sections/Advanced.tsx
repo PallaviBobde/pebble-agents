@@ -81,9 +81,13 @@ export function AdvancedSection({ gap }: { gap: Gap }) {
           <Button
             className="flex-1"
             icon="copy"
-            onClick={() => {
-              void navigator.clipboard.writeText(encodeShareCode(gap));
-              notify("Share code copied", "Paste it into another Forge install to import this pack.");
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(encodeShareCode(gap));
+                notify("Share code copied", "Paste it into another Forge install to import this pack.");
+              } catch {
+                notify("Couldn’t copy the code", "You can export the pack as a file instead.");
+              }
             }}
           >
             Copy share code
@@ -102,7 +106,7 @@ export function AdvancedSection({ gap }: { gap: Gap }) {
               if (
                 await confirm({
                   title: `Delete "${gap.name}"?`,
-                  body: `This pack and its ${gap.agents.length} agent(s), with their chats and knowledge, are deleted.`,
+                  body: `This pack and its ${gap.agents.length} agent(s), with their chats, knowledge and memories, are deleted.`,
                 })
               ) {
                 deleteGap(gap.id);

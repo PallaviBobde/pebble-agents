@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AddDocumentDialog, AddMemoryDialog } from "@/components/AddKnowledge";
+import { AddDocumentDialog, AddMemoryDialog } from "@/components/knowledge/AddKnowledge";
 import RoutineDialog from "@/components/RoutineDialog";
 import { Button, Modal } from "@/components/ui";
 

@@ -5,6 +5,7 @@ mod desktop;
 mod e2e;
 mod env;
 mod machine;
+mod media;
 mod models;
 mod net;
 mod process;
@@ -18,6 +19,30 @@ use claude_code::ClaudeCodeState;
 use desktop::DesktopState;
 use pty::PtyState;
 use tauri::Manager;
+
+/// Longer than the macOS animation that leaves full screen (about 0.7 s).
+const LEAVE_FULLSCREEN: std::time::Duration = std::time::Duration::from_millis(1100);
+
+/// Hide the window. A full-screen window owns a whole macOS Space: hiding it
+/// there leaves that Space behind as a black screen until the app quits, so
+/// leave full screen first and hide once the animation is over.
+fn hide_window(window: &tauri::Window) {
+    if !window.is_fullscreen().unwrap_or(false) {
+        let _ = window.hide();
+        return;
+    }
+    let _ = window.set_fullscreen(false);
+    let window = window.clone();
+    std::thread::spawn(move || {
+        // ponytail: fixed wait, because tao clears its full-screen flag before
+        // the animation ends. Listen for windowDidExitFullScreen if this is ever short.
+        std::thread::sleep(LEAVE_FULLSCREEN);
+        // Still full screen: the user went straight back in, so leave it open.
+        if !window.is_fullscreen().unwrap_or(false) {
+            let _ = window.hide();
+        }
+    });
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -45,12 +70,13 @@ pub fn run() {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if cfg!(target_os = "macos") {
                     api.prevent_close();
-                    let _ = window.hide();
+                    hide_window(window);
                 }
             }
         })
         .invoke_handler(tauri::generate_handler![
             models::local_model,
+            media::local_media,
             machine::machine_stats,
             pty::pty_spawn,
             pty::pty_write,

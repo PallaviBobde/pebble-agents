@@ -1,10 +1,19 @@
 /** Helpers every tool module uses: approval prompts, refusals, arguments. */
 import { approve, type ApprovalResult } from "@/lib/security/approval";
+import type { PhoneSummary } from "@/lib/security/importance";
 import type { ToolContext } from "./types";
 
 /** Ask for approval in whatever way this turn's context calls for. */
-export function ask(ctx: ToolContext, title: string, body: string) {
-  return approve({ title, body, turn: ctx.turn, channel: ctx.channel, agentId: ctx.agent.id, signal: ctx.signal });
+export function ask(ctx: ToolContext, title: string, body: string, phone?: PhoneSummary) {
+  return approve({
+    title,
+    body,
+    phone,
+    turn: ctx.turn,
+    channel: ctx.channel,
+    agentId: ctx.agent.id,
+    signal: ctx.signal,
+  });
 }
 
 /**

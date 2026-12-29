@@ -39,7 +39,7 @@ function handleStranger(host: Host, channel: Channel, ref: ChannelRef, msg: Inbo
     quiet(
       sendText(
         ref,
-        "🔒 This is a private Forge agent.\n\nTo connect, open Forge on your computer → Remote → Pair a phone, then send /pair followed by the code shown.",
+        "🔒 This is a private Forge agent.\n\nIs it yours? Open Forge on your Mac, go to Phone access and choose Pair a phone. Then send /pair and the code you see.",
       ),
     );
     return;
@@ -51,7 +51,7 @@ function handleStranger(host: Host, channel: Channel, ref: ChannelRef, msg: Inbo
       sendText(
         ref,
         verdict === "none"
-          ? "No pairing is open. Start one in Forge → Remote → Pair a phone."
+          ? "No pairing is open. In Forge on your Mac, open Phone access and choose Pair a phone."
           : "That code isn't right.",
       ),
     );

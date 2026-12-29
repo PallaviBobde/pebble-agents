@@ -11,6 +11,7 @@
 
 import { invoke, isDesktop } from "@/lib/platform";
 import { approve, preview } from "@/lib/security/approval";
+import { describeCommand, looking, writing, type PhoneSummary } from "@/lib/security/importance";
 import { runTool, type ToolContext, type ToolOutput } from "@/lib/tools";
 import type { ToolCall } from "@/types/domain";
 import { errorMessage } from "@/lib/shared/runError";
@@ -93,6 +94,30 @@ export function describeCliTool(toolName: string, input: unknown): { title: stri
   }
 }
 
+/** The same request as a phone hears it. */
+async function phoneSummary(toolName: string, input: unknown): Promise<PhoneSummary> {
+  const i = (input ?? {}) as Record<string, unknown>;
+  const path = String(i.file_path ?? i.notebook_path ?? i.path ?? "");
+  switch (toolName) {
+    case "Bash":
+      return describeCommand(String(i.command ?? ""), "", String(i.description ?? ""));
+    case "Write":
+    case "Edit":
+    case "MultiEdit":
+    case "NotebookEdit":
+      return writing(path);
+    case "Read":
+      return looking("read", path);
+    case "WebFetch":
+    case "WebSearch":
+      return { wants: "look something up on the internet", importance: "routine", online: true };
+    default: {
+      const service = /^mcp__(.+?)__/.exec(toolName)?.[1].replace(/[_-]+/g, " ");
+      return { wants: service ? `use your ${service} connection` : "use one of its tools", risky: true };
+    }
+  }
+}
+
 export async function handleBridgeCall(call: BridgeCall): Promise<{ content: McpContent[]; isError: boolean }> {
   const run = runs.get(call.run_id);
   if (!run || run.ctx.signal?.aborted)
@@ -107,6 +132,7 @@ export async function handleBridgeCall(call: BridgeCall): Promise<{ content: Mcp
     const result = await approve({
       title,
       body,
+      phone: await phoneSummary(toolName, input),
       signal: run.ctx.signal,
       turn: run.ctx.turn,
       channel: run.ctx.channel,

@@ -32,6 +32,10 @@ export interface OfficeRoom {
 /** Map pixels a second. */
 const WALK = 42;
 const RUN = 100;
+/** You catch up with anyone, even someone running to their desk. */
+const CATCH_UP = 135;
+/** Close enough to say hello. */
+const NEAR = 1.6 * TILE;
 /** Seconds of doing something else before going back to their own desk for a while. */
 const STAY = { desk: [14, 40], coffee: [5, 8], sofa: [12, 26], water: [4, 6], look: [4, 9], stroll: [2, 6] } as const;
 const WORKING = new Set<Mood>(["think", "work", "talk"]);
@@ -59,8 +63,12 @@ interface Person extends Body {
   until: number;
   mug: "none" | "hand" | "desk";
   seed: number;
+  /** The tile they were on just before this one, which is where a companion walks. */
+  here: Point;
+  behind: Point;
 }
 
+const OPPOSITE: Record<Direction, Direction> = { up: "down", down: "up", left: "right", right: "left" };
 const feet = (p: Point): Point => ({ x: (p.x + 0.5) * TILE, y: (p.y + 1) * TILE - 2 });
 const tileOf = (b: Point): Point => ({ x: Math.floor(b.x / TILE), y: Math.floor((b.y - 1) / TILE) });
 
@@ -92,6 +100,8 @@ export class Office {
           until: 0,
           mug: "none",
           seed: n * 1.7 + i,
+          here: desk,
+          behind: desk,
         });
       });
     });
@@ -121,14 +131,32 @@ export class Office {
 
   /** Move everyone on. Returns whether anybody is on their way somewhere. */
   update(dt: number, time: number): boolean {
+    const { you } = this;
+    const host = you?.beside ? this.people.get(you.beside) : undefined;
+    const near = () => !!you && !!host && hypot(you.x - host.x, you.y - host.y) < NEAR;
+    // Met on the way with nothing to do: they stop right there to talk, and stay while you do.
+    if (host && dt && near() && host.resident.mood === "idle" && !host.resident.table) {
+      if (host.path.length) host.fun = { ...tileOf(host), face: host.face, kind: "stroll" };
+      host.until = time + STAY.stroll[1];
+    }
     for (const p of this.people.values()) {
       this.go(p, this.wanted(p, dt, time));
       this.walk(p, dt);
+      const now = tileOf(p);
+      if (now.x !== p.here.x || now.y !== p.here.y) [p.behind, p.here] = [p.here, now];
     }
-    if (this.you) {
-      const host = this.you.beside ? this.people.get(this.you.beside) : undefined;
-      this.go(this.you, host ? this.beside(host.spot) : this.doorway());
-      this.walk(this.you, dt);
+    if (you) {
+      // Go to the person, not to wherever they are headed; then keep them company until they stop.
+      const walking = !!host?.path.length;
+      if (!host) this.go(you, this.doorway());
+      else
+        this.go(
+          you,
+          walking ? { ...host.behind, face: host.face, kind: "stroll" } : this.beside(host.spot, tileOf(you)),
+        );
+      you.running = !!host || you.path.length > 6;
+      this.walk(you, dt, !host ? undefined : walking && near() ? (host.running ? RUN : WALK) : CATCH_UP);
+      if (host && !walking && !you.path.length && !host.spot.sit) host.face = OPPOSITE[you.face];
     }
     return !!this.you?.path.length || [...this.people.values()].some((p) => p.path.length > 0);
   }
@@ -142,7 +170,8 @@ export class Office {
     return { x, y: y + d - 1, face: "down", kind: "stroll" };
   }
 
-  private beside(spot: Spot): Spot {
+  /** The free side of a spot nearest to `from`, facing it. */
+  private beside(spot: Spot, from: Point): Spot {
     const { w, open } = this.plan;
     const sides: [number, number, Direction][] = [
       [-1, 0, "right"],
@@ -150,7 +179,9 @@ export class Office {
       [0, 1, "up"],
       [0, -1, "down"],
     ];
-    const [dx, dy, face] = sides.find(([x, y]) => open[(spot.y + y) * w + spot.x + x]) ?? sides[2];
+    const far = ([x, y]: (typeof sides)[number]) => hypot(spot.x + x - from.x, spot.y + y - from.y);
+    const free = sides.filter(([x, y]) => open[(spot.y + y) * w + spot.x + x]);
+    const [dx, dy, face] = free.sort((a, b) => far(a) - far(b))[0] ?? sides[2];
     return { x: spot.x + dx, y: spot.y + dy, face, kind: "stroll" };
   }
 
@@ -197,16 +228,18 @@ export class Office {
     // Coffee comes back to the desk with them. A mug already there goes along for a refill.
     if (person && person.mug === "hand" && to.kind !== "desk") person.mug = "none";
     if (person && person.mug === "desk" && to.kind === "coffee") person.mug = "none";
-    b.path = route(this.plan, tileOf(b), to) ?? [];
+    const way = route(this.plan, tileOf(b), to);
+    // Already on that tile: step to its middle instead of jumping there.
+    b.path = way && !way.length ? [to] : (way ?? []);
     // Work is worth running for. Everything else is a stroll.
     b.running = person ? person.resident.mood !== "idle" && person.resident.mood !== "sleep" : b.path.length > 6;
     b.spot = to;
   }
 
   /** Spend the whole step, round corners too, so speed never depends on the frame rate. */
-  private walk(b: Body, dt: number) {
+  private walk(b: Body, dt: number, speed = b.running ? RUN : WALK) {
     if (!dt) b.path = [];
-    let left = dt * (b.running ? RUN : WALK);
+    let left = dt * speed;
     while (b.path.length && left > 0) {
       const to = feet(b.path[0]);
       const [dx, dy] = [to.x - b.x, to.y - b.y];

@@ -116,6 +116,8 @@ pub async fn channel_fetch_file(
     file_ref: String,
     name: String,
     voice_key: Option<String>,
+    // Return the voice note itself (base64) for transcription on this Mac.
+    voice_local: Option<bool>,
 ) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let agent = ureq_agent();
@@ -155,10 +157,15 @@ pub async fn channel_fetch_file(
         if bytes.len() as u64 > MAX_FETCH_FILE_BYTES {
             return Err("Attachment is over the 50 MB limit.".into());
         }
+        let local = voice_local.unwrap_or(false);
+        if (local || voice_key.is_some()) && (bytes.len() > 20_000_000 || !bytes.starts_with(b"OggS")) {
+            return Err("Send a single Ogg voice note under 20 MB.".into());
+        }
+        if local {
+            use base64::Engine;
+            return Ok(base64::engine::general_purpose::STANDARD.encode(bytes));
+        }
         if let Some(key) = voice_key {
-            if bytes.len() > 20_000_000 || !bytes.starts_with(b"OggS") {
-                return Err("Send a single Ogg voice note under 20 MB.".into());
-            }
             let (body, ct) = build_multipart(&[("model", "whisper-large-v3-turbo")], "file", "voice.ogg", &bytes);
             let response = ureq::AgentBuilder::new()
                 .redirects(0)

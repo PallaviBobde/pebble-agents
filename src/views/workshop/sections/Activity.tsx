@@ -1,15 +1,13 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import clsx from "clsx";
-import { PageBody, PageHeader } from "@/components/Page";
-import { TABS } from "@/components/navTabs";
-import { Button, Card, Badge, EmptyState, Modal, StatusDot } from "@/components/ui";
+import { Button, Card, Badge, EmptyState, Modal, Pills, StatusDot } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { useRuns } from "@/stores/runs";
-import { useGaps } from "@/stores/gaps";
 import { fmtUsd, fmtTokens, relativeTime, fmtDuration } from "@/lib/shared/format";
 import { groupRuns, type PackEntry } from "@/lib/ui/runGroups";
+import { Insights } from "./Insights";
 import { useDialog } from "@/hooks/useDialog";
-import type { Run } from "@/types/domain";
+import type { Gap, Run } from "@/types/domain";
 
 /** "channel" runs came in from a paired phone, so say that. */
 const TRIGGER_LABEL: Record<string, string> = { channel: "phone" };
@@ -18,81 +16,83 @@ const TONE: Partial<Record<Run["status"], "success" | "danger">> = { success: "s
 
 const COLS = "activity-grid grid items-center gap-x-4 px-4 sm:px-5";
 
-/**
- * Every run, one row per thing you asked: an agent on its own is a row; a
- * message to a pack is one pack row that opens onto each agent it ran.
- */
-export function RunsView() {
-  const { confirm } = useDialog();
-  const runs = useRuns((s) => s.runs);
-  const clear = useRuns((s) => s.clear);
-  const entries = groupRuns(runs);
+const VIEWS = [
+  { id: "runs", label: "Runs" },
+  { id: "insights", label: "Insights" },
+] as const;
 
+/**
+ * Everything this pack did, one row per thing you asked: an agent on its own is
+ * a row; a message to the pack is one row that opens onto each agent it ran.
+ */
+export function ActivitySection({ gap }: { gap: Gap }) {
+  const { confirm } = useDialog();
+  const all = useRuns((s) => s.runs);
+  const runs = useMemo(() => all.filter((r) => r.gapId === gap.id), [all, gap.id]);
+  const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("runs");
+  const entries = groupRuns(runs);
+  if (!runs.length)
+    return (
+      <Card className="p-0">
+        <EmptyState
+          icon="activity"
+          title="No runs yet"
+          body="What this pack does will appear here after your first chat."
+        />
+      </Card>
+    );
   return (
-    <div>
-      <PageHeader
-        title="Activity"
-        tabs={TABS.activity}
-        subtitle="See what your assistants did and what each run used."
-        actions={
-          runs.length > 0 && (
-            <Button
-              icon="trash"
-              onClick={async () => {
-                if (
-                  await confirm({
-                    title: "Clear run history?",
-                    body: "Token and cost accounting for past runs is deleted.",
-                    confirmLabel: "Clear",
-                  })
-                )
-                  clear();
-              }}
-            >
-              Clear
-            </Button>
-          )
-        }
-      />
-      <PageBody>
-        {runs.length === 0 ? (
-          <Card className="p-0">
-            <EmptyState
-              icon="activity"
-              title="No runs yet"
-              body="Your assistant activity will appear here after your first chat."
-            />
-          </Card>
-        ) : (
-          <Card className="activity-list overflow-hidden p-0">
-            <div
-              className={clsx(
-                COLS,
-                "activity-columns h-9 border-b border-border bg-surface-2/40 text-[11px] font-medium text-ink-3",
-              )}
-            >
-              <span className="w-2" />
-              <span>Pack or agent</span>
-              <span className="text-right">Duration</span>
-              <span className="text-right">Tokens</span>
-              <span className="text-right">Cost</span>
-              <span className="text-right">Status</span>
-            </div>
-            <ul className="divide-y divide-border">
-              {entries.map((e) =>
-                e.kind === "run" ? (
-                  <li key={e.run.id}>
-                    <RunRow run={e.run} />
-                  </li>
-                ) : (
-                  <PackRow key={e.id} entry={e} />
-                ),
-              )}
-            </ul>
-          </Card>
-        )}
-      </PageBody>
-    </div>
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Pills label="Show" options={VIEWS} value={view} onChange={setView} />
+        <Button
+          variant="ghost"
+          icon="trash"
+          onClick={async () => {
+            if (
+              await confirm({
+                title: `Clear ${gap.name}’s activity?`,
+                body: "Token and cost accounting for this pack’s past runs is deleted. Other packs keep theirs.",
+                confirmLabel: "Clear",
+              })
+            )
+              useRuns.getState().clearPack(gap.id);
+          }}
+        >
+          Clear
+        </Button>
+      </div>
+      {view === "insights" ? (
+        <Insights runs={runs} />
+      ) : (
+        <Card className="activity-list overflow-hidden p-0">
+          <div
+            className={clsx(
+              COLS,
+              "activity-columns h-9 border-b border-border bg-surface-2/40 text-[11px] font-medium text-ink-3",
+            )}
+          >
+            <span className="w-2" />
+            <span>Who</span>
+            <span className="text-right">Duration</span>
+            <span className="text-right">Tokens</span>
+            <span className="text-right">Cost</span>
+            <span className="text-right">Status</span>
+          </div>
+          <ul className="divide-y divide-border">
+            {entries.map((e) =>
+              e.kind === "run" ? (
+                <li key={e.run.id}>
+                  <RunRow run={e.run} />
+                </li>
+              ) : (
+                <PackRow key={e.id} entry={e} />
+              ),
+            )}
+          </ul>
+        </Card>
+      )}
+    </>
   );
 }
 
@@ -141,7 +141,6 @@ function RunRow({ run: r, nested }: { run: Run; nested?: boolean }) {
 
 function PackRow({ entry: e }: { entry: PackEntry }) {
   const [open, setOpen] = useState(false);
-  const pack = useGaps((s) => s.findGap(e.gapId)?.name) ?? "Removed pack";
   const names = [...new Set(e.runs.map((r) => r.agentName))];
   return (
     <li>
@@ -158,9 +157,8 @@ function PackRow({ entry: e }: { entry: PackEntry }) {
               size={12}
               className={clsx("shrink-0 text-ink-3 transition-transform", open && "rotate-90")}
             />
-            <span className="truncate text-[13px] font-medium">{pack}</span>
-            <span className="hidden sm:inline text-xs text-ink-3">Group</span>
-            <span className="truncate text-xs text-ink-3">{names.join(" → ")}</span>
+            <span className="truncate text-[13px] font-medium">{names.join(" → ")}</span>
+            <span className="chip hidden sm:inline-flex">group chat</span>
           </div>
           <div className="truncate pl-5 text-xs text-ink-3">
             {relativeTime(e.startedAt)}

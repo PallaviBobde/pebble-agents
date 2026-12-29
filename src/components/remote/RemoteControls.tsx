@@ -34,7 +34,7 @@ export function RemoteControls({
       const ok = await confirm({
         title: `Let ${host.name} control this Mac from your phone?`,
         body:
-          `Paired people can request commands, file changes, clicks and typing. Approve each action or allow 15 minutes of access. ` +
+          `It can look through your files and save new documents without asking. Anything important, like deleting, changing a file, running a program or using the screen, waits for your yes on the phone. ` +
           "The /screenshot and /live commands share your screen in the chat immediately. Anyone in that chat can see it.",
         confirmLabel: "Turn on",
         danger: false,
@@ -52,7 +52,7 @@ export function RemoteControls({
       if (!computer) {
         addSkill(host.id, {
           name: "Computer",
-          description: "Run commands, edit files, see the screen, click and type — asks first",
+          description: "Run commands, edit files, see the screen, click and type. Asks before anything important",
           kind: "computer",
           enabled: true,
         });
@@ -93,6 +93,8 @@ export function RemoteControls({
             ? "Test expired."
             : "Test declined or delivery failed.",
       );
+    } catch {
+      setTestResult("The test couldn’t be sent.");
     } finally {
       setTesting(false);
     }

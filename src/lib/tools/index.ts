@@ -16,7 +16,8 @@
  */
 import type { Agent, Skill } from "@/types/domain";
 import type { AnyTool } from "@/lib/models/claude";
-import { newTurn } from "@/lib/security/approval";
+import { newTurn, taint } from "@/lib/security/approval";
+import { readsOwnFiles } from "@/lib/security/importance";
 import { webFetchToolType, webSearchToolType } from "@/lib/models/aiConfig";
 import { errorMessage } from "@/lib/shared/runError";
 import { httpTool, jsTool } from "./web";
@@ -161,7 +162,7 @@ export async function runTool(
     const out = await exec(input, ctx);
     if (typeof out !== "string" || !UNTRUSTED_OUTPUT.has(name) || out.startsWith("Error")) return out;
     // Only real output (a page, a file, stdout/stderr) taints the turn.
-    if (name !== "run_shell" || shellOutputHasContent(out)) ctx.turn.untrusted = true;
+    if (name !== "run_shell" || shellOutputHasContent(out)) taint(ctx.turn, readsOwnFiles(name, input));
     return fenceUntrusted(name, out);
   } catch (e) {
     logger("tools").error("tool threw", { tool: name, agentId: ctx.agent.id, error: e });

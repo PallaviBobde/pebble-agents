@@ -14,7 +14,7 @@ function ThemePreview({ theme }: { theme: ThemeName }) {
   const background =
     theme === "dusk" ? dark : theme === "paper" ? light : `linear-gradient(110deg, ${light} 50%, ${dark} 50%)`;
   return (
-    <span aria-hidden className="flex h-12 items-end rounded-lg border border-border p-2" style={{ background }}>
+    <span aria-hidden className="flex h-24 items-end rounded-lg border border-border p-2" style={{ background }}>
       <span className="h-1.5 w-7 rounded-full bg-[#7594fa]" />
     </span>
   );
@@ -23,7 +23,7 @@ function ThemePreview({ theme }: { theme: ThemeName }) {
 export function AppearanceSection() {
   const { theme, setTheme, userName, setUserName } = useSettings();
   return (
-    <div className="space-y-4">
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <Card>
         <CardHeader title="Theme" hint="Choose a look for Forge. System follows your device setting." />
         <fieldset aria-label="Theme" className="grid grid-cols-3 gap-2 sm:gap-3">

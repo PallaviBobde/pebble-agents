@@ -1,8 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PageBody, PageHeader } from "@/components/Page";
 import { Card, EmptyState } from "@/components/ui";
 import { invoke, isDesktop } from "@/lib/platform";
+import { errorMessage } from "@/lib/shared/runError";
 import "@xterm/xterm/css/xterm.css";
 
 /** Commands other views may ask the terminal to run via `?run=` (allowlist —
@@ -23,6 +24,7 @@ function token(name: string, alpha = 1): string {
  */
 export function TerminalView() {
   const ref = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState("");
   const desktop = isDesktop();
   const [searchParams] = useSearchParams();
   const autorun = AUTORUN[searchParams.get("run") ?? ""];
@@ -30,6 +32,7 @@ export function TerminalView() {
   useEffect(() => {
     if (!desktop || !ref.current) return;
     let dispose = () => {};
+    let left = false;
 
     (async () => {
       const { Terminal } = await import("@xterm/xterm");
@@ -77,14 +80,24 @@ export function TerminalView() {
         void invoke("pty_kill").catch(() => {});
         term.dispose();
       };
-    })();
+      // Left while it was still starting: the cleanup below had nothing to close yet.
+      if (left) dispose();
+    })().catch((e) => setError(errorMessage(e)));
 
-    return () => dispose();
+    return () => {
+      left = true;
+      dispose();
+    };
   }, [desktop, autorun]);
 
   return (
     <div className="flex h-screen flex-col">
       <PageHeader title="Terminal" subtitle="Run commands on this computer." />
+      {error && (
+        <p role="alert" className="px-6 py-3 text-sm text-danger">
+          The terminal couldn’t start: {error}
+        </p>
+      )}
       {desktop ? (
         <div ref={ref} className="min-h-0 flex-1 overflow-hidden bg-bg px-4 py-3" />
       ) : (

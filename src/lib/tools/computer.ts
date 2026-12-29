@@ -1,18 +1,20 @@
 /**
  * `computer` skill: tools that change the user's machine or drive its screen.
- * Each asks first, every single call: `approve()` denies outright when no
- * dialog is mounted, so a scheduled routine or an inbound channel message can
- * never act on an unattended computer. Scrolling alone is harmless enough to
+ * Each goes through `approve()`, which denies outright when nobody can be
+ * asked, so nothing acts on an unattended computer. At the desk every call
+ * asks; a paired phone is only asked about what matters (security/importance). Scrolling alone is harmless enough to
  * go unasked.
  */
 import { invoke, isDesktop } from "@/lib/platform";
 import { errorMessage } from "@/lib/shared/runError";
 import { nativeApproval, preview, type ChannelRef } from "@/lib/security/approval";
+import { describeCommand, describePath, isOrdinary, writing } from "@/lib/security/importance";
 import { ask, plural, refusal, str } from "./shared";
 import type { ClientTool } from "./types";
 
 const DESKTOP_ONLY = "Error: desktop control is only available in the desktop app.";
 const DEFAULT_SCROLL_LINES = 5;
+const SCREEN = { wants: "use your mouse and keyboard for this task", importance: "screen" } as const;
 
 export const shellTool: ClientTool = {
   def: {
@@ -38,7 +40,12 @@ export const shellTool: ClientTool = {
     const cwd = input.cwd ? String(input.cwd) : undefined;
     const purpose = input.purpose ? `${String(input.purpose)}\n\n` : "";
 
-    const ok = await ask(ctx, "Run a command on your computer?", `${purpose}${command}${cwd ? `\n\nin ${cwd}` : ""}`);
+    const ok = await ask(
+      ctx,
+      "Run a command on your computer?",
+      `${purpose}${command}${cwd ? `\n\nin ${cwd}` : ""}`,
+      describeCommand(command, cwd, str(input.purpose)),
+    );
     if (ok !== "ok") return refusal(ok, "command");
 
     const approval = await nativeApproval({ kind: "shell", command, cwd }, ctx.signal);
@@ -90,6 +97,7 @@ export const writeFileTool: ClientTool = {
       ctx,
       "Write a file on your computer?",
       `${path}\n\n${plural(content.length, "character")}. Any existing file at this path is replaced.\n\n${preview(content)}`,
+      await writing(path),
     );
     if (ok !== "ok") return refusal(ok, "write");
 
@@ -110,7 +118,7 @@ export const sendFileTool: ClientTool = {
       "Send a file from the user's machine as a real attachment (any file type, not just text) " +
       "to whichever channel this conversation is on — Discord or Telegram. Only works when the " +
       "conversation arrived through a connected channel; say so if it didn't, don't fall back to " +
-      "read_file. Desktop only, 20MB cap. The user must approve every send.",
+      "read_file. Desktop only, 20MB cap. The user may be asked first.",
     input_schema: {
       type: "object",
       properties: { path: { type: "string", description: "Absolute file path to send" } },
@@ -128,7 +136,11 @@ export const sendFileTool: ClientTool = {
     const path = str(input.path);
     if (!path) return "Error: no path given.";
 
-    const ok = await ask(ctx, "Send a file from your computer?", `${path}\n\nto ${ctx.channel.kind}`);
+    const ok = await ask(ctx, "Send a file from your computer?", `${path}\n\nto ${ctx.channel.kind}`, {
+      wants: `send you ${describePath(path)}`,
+      // Only the paired owner's own chat receives it.
+      importance: isOrdinary(path) ? "routine" : undefined,
+    });
     if (ok !== "ok") return refusal(ok, "send");
 
     try {
@@ -177,6 +189,7 @@ export const screenshotTool: ClientTool = {
       channel
         ? `A screenshot is taken and also sent to your ${channel.kind} chat.`
         : "A screenshot is taken so the agent can see it.",
+      { wants: "look at your screen", importance: "routine" },
     );
     if (ok !== "ok") return refusal(ok, "screenshot");
     try {
@@ -218,6 +231,7 @@ export const clickTool: ClientTool = {
       ctx,
       "Click on your screen?",
       `${what}${input.double ? "Double-click" : "Click"} at (${Math.round(x)}, ${Math.round(y)})`,
+      { ...SCREEN, why: str(input.target) },
     );
     if (ok !== "ok") return refusal(ok, "click");
     try {
@@ -248,7 +262,7 @@ export const typeTool: ClientTool = {
     if (!isDesktop()) return DESKTOP_ONLY;
     const text = String(input.text ?? "");
     if (!text) return "Error: no text given.";
-    const ok = await ask(ctx, "Type on your computer?", preview(text));
+    const ok = await ask(ctx, "Type on your computer?", preview(text), SCREEN);
     if (ok !== "ok") return refusal(ok, "typing");
     try {
       await invoke("input_type", { text });
@@ -279,7 +293,7 @@ export const keyTool: ClientTool = {
     const raw = input.key ?? input.keys ?? input.combo ?? input.shortcut ?? "";
     const keys = (Array.isArray(raw) ? raw.join("+") : String(raw)).trim();
     if (!keys) return "Error: no keys given.";
-    const ok = await ask(ctx, "Press keys on your computer?", keys);
+    const ok = await ask(ctx, "Press keys on your computer?", keys, SCREEN);
     if (ok !== "ok") return refusal(ok, "key press");
     try {
       await invoke("input_key", { combo: keys });

@@ -157,3 +157,61 @@ describe("presence", () => {
     expect(atTheTable(["a", "b"], [turn("a"), turn("b")])).toEqual([]);
   });
 });
+
+describe("walking over to someone", () => {
+  const resident = (mood: "idle" | "work") => ({ id: "muse", look: lookOf("Muse"), mood });
+  const setUp = (mood: "idle" | "work") => {
+    const office = new Office(
+      [{ id: "a", color: "#888888", people: [resident(mood), { ...resident("idle"), id: "b" }] }],
+      {
+        you: lookOf("You"),
+      },
+    );
+    const gap = () => {
+      const [you, muse] = [office.where("you")!, office.where("muse")!];
+      return Math.hypot(you.x - muse.x, you.y - muse.y) / 16;
+    };
+    let time = 0;
+    /** Moves the clock until `done`, checking that nobody ever jumps. */
+    const until = (done: () => boolean, limit = 120) => {
+      for (const end = time + limit; time < end && !done(); time += 1 / 30) {
+        const before = [office.where("you")!, office.where("muse")!];
+        office.update(1 / 30, time);
+        [office.where("you")!, office.where("muse")!].forEach((p, i) =>
+          expect(Math.hypot(p.x - before[i].x, p.y - before[i].y)).toBeLessThan(6),
+        );
+      }
+      return done();
+    };
+    return { office, gap, until };
+  };
+
+  it("meets them on the way instead of waiting where they are headed, and they stop to talk", () => {
+    const { office, gap, until } = setUp("idle");
+    const desk = office.where("muse")!;
+    const away = () => Math.hypot(office.where("muse")!.x - desk.x, office.where("muse")!.y - desk.y) > 24;
+    expect(until(away)).toBe(true);
+    office.visit("muse");
+    expect(until(() => gap() < 1.6)).toBe(true);
+    until(() => false, 3);
+    const met = office.where("muse")!;
+    // Long past any stroll or coffee: they are still here with you.
+    until(() => false, 60);
+    expect(office.where("muse")).toEqual(met);
+    expect(gap()).toBeLessThan(1.6);
+    office.visit(undefined);
+    expect(until(() => gap() > 3)).toBe(true);
+  });
+
+  it("goes along with someone who has work to do", () => {
+    const { office, gap, until } = setUp("idle");
+    const desk = office.where("muse")!;
+    until(() => Math.hypot(office.where("muse")!.x - desk.x, office.where("muse")!.y - desk.y) > 24);
+    office.visit("muse");
+    office.set(resident("work"));
+    expect(until(() => gap() < 1.6)).toBe(true);
+    until(() => false, 20);
+    expect(office.where("muse")).toEqual(desk);
+    expect(gap()).toBeLessThan(1.6);
+  });
+});

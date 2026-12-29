@@ -69,6 +69,21 @@ afterEach(() => {
 });
 
 describe("a pack's phone bot", () => {
+  it("still answers the next message after one fails unexpectedly", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { setBusy } = useChannelRuntime.getState();
+    useChannelRuntime.setState({
+      setBusy: () => {
+        useChannelRuntime.setState({ setBusy });
+        throw new Error("boom");
+      },
+    });
+    await handleInbound(msg("first"));
+    await handleInbound(msg("second"));
+    await vi.waitFor(() => expect(runTurn).toHaveBeenCalledOnce());
+    expect(runTurn.mock.calls[0][2]).toContain("second");
+  });
+
   it("cancels a remote approval even when its message is still being delivered", async () => {
     let delivered!: (id: number) => void;
     invoke.mockImplementationOnce(
@@ -171,15 +186,18 @@ describe("Discord approval routing", () => {
     const result = remoteApprove({ title: "Open draft?", body: "acme/notes", channel: ref, fresh: true });
     await vi.waitFor(() => expect(useChannelRuntime.getState().approvals).toHaveLength(1));
     const approval = useChannelRuntime.getState().approvals[0];
+    const asked = invoke.mock.calls.find(([c]) => c === "discord_send_bot")![1].text as string;
+    const code = /“yes (\d+)”/.exec(asked)![1];
+    expect(asked).not.toContain("always");
     expect(invoke).toHaveBeenCalledWith(
       "discord_send_bot",
-      expect.objectContaining({ text: expect.stringContaining(`approve ${approval.id}`) }),
+      expect.objectContaining({ text: expect.stringContaining("acme/notes") }),
     );
     await handleInbound(msg(`/trust ${approval.id}`, { mentioned: false }));
     await handleInbound(msg(`/deny ${approval.id}`, { mentioned: false, sender_id: "other" }));
     await handleInbound(msg("yes", { mentioned: false }));
     expect(useChannelRuntime.getState().approvals).toHaveLength(1);
-    await handleInbound(msg(`approve ${approval.id}`, { mentioned: false }));
+    await handleInbound(msg(`yes ${code}`, { mentioned: false }));
     await expect(result).resolves.toBe("ok");
     expect(runTurn).not.toHaveBeenCalled();
   });

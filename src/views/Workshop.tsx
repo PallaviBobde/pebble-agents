@@ -39,7 +39,7 @@ export function WorkshopView() {
         title="New pack"
         subtitle="From a blank page to a working pack in three steps."
       />
-      <PageBody className="max-w-3xl space-y-6">
+      <PageBody className="space-y-6">
         <PackBuilder />
       </PageBody>
     </div>
@@ -97,8 +97,7 @@ function PackBuilder() {
   return (
     <Card className="space-y-5">
       <CardHeader
-        title="Pack builder"
-        hint="From a blank page to a working pack in three steps."
+        title={["Name your pack", "Add its agents", "Check and create"][step]}
         action={
           <ol className="flex items-center gap-1">
             {STEPS.map((label, i) => (
@@ -137,7 +136,7 @@ function PackBuilder() {
       />
 
       {step === 0 && (
-        <div className="space-y-4">
+        <div className="grid items-start gap-x-6 gap-y-4 lg:grid-cols-2">
           <Field label="Pack name">
             <input
               className="input"
@@ -155,25 +154,23 @@ function PackBuilder() {
               onChange={(e) => setDesc(e.target.value)}
             />
           </Field>
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Color">
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                {COLORS.map((c) => (
-                  <button
-                    key={c}
-                    onClick={() => setColor(c)}
-                    aria-pressed={color === c}
-                    className={clsx(
-                      "h-6 w-6 rounded-full ring-offset-2 ring-offset-surface",
-                      color === c && "ring-2 ring-ink-2",
-                    )}
-                    style={{ background: c }}
-                    aria-label={c}
-                  />
-                ))}
-              </div>
-            </Field>
-          </div>
+          <Field label="Color">
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {COLORS.map((c) => (
+                <button
+                  key={c}
+                  onClick={() => setColor(c)}
+                  aria-pressed={color === c}
+                  className={clsx(
+                    "h-6 w-6 rounded-full ring-offset-2 ring-offset-surface",
+                    color === c && "ring-2 ring-ink-2",
+                  )}
+                  style={{ background: c }}
+                  aria-label={c}
+                />
+              ))}
+            </div>
+          </Field>
           <Field label="Tags" hint="Comma-separated, used for discovery.">
             <input
               className="input"
@@ -186,7 +183,7 @@ function PackBuilder() {
       )}
 
       {step === 1 && (
-        <div className="space-y-4">
+        <div className="grid items-start gap-4 lg:grid-cols-2">
           {agents.map((a, i) => (
             <div key={i} className="space-y-3 rounded-lg border border-border p-4">
               <div className="flex items-center justify-between">

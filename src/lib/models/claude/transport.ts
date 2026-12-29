@@ -175,7 +175,7 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
  * requests that never began streaming are retried, so no output is duplicated.
  */
 export async function postStream(body: unknown, apiKey: string, signal?: AbortSignal): Promise<Response> {
-  if (!apiKey) throw new Error("No API key set. Add your Claude API key in Settings → API.");
+  if (!apiKey) throw new Error("No API key set. Add your Claude API key in Settings → Connection.");
   let lastError = "";
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {

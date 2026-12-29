@@ -78,7 +78,7 @@ describe("Personal Assistant", () => {
     expect(approval).toHaveBeenCalledTimes(1);
     expect(useRoutines.getState().routines).toHaveLength(0);
     await runAgentTurn(agent, [{ id: "u2", role: "user", content: "Ask me again", createdAt: 1 }], { onText: vi.fn() });
-    await expect(schedule(routine)).resolves.toContain("Saved in Schedules");
+    await expect(schedule(routine)).resolves.toContain("Saved in this pack's Schedules");
     await expect(schedule(routine)).resolves.toContain("already exists");
     expect(approval).toHaveBeenCalledTimes(2);
     expect(useRoutines.getState().routines).toEqual([

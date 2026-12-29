@@ -15,7 +15,7 @@ import { usePresence } from "@/stores/presence";
 export function UserMessage({ content }: { content: string }) {
   return (
     <div className="anim-rise flex justify-end">
-      <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-sm border border-brand/15 bg-brand/10 px-4 py-3 text-[15px] leading-relaxed text-ink">
+      <div className="max-w-[80%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-surface-2 px-4 py-2.5 text-[15px] leading-relaxed text-ink">
         {content}
       </div>
     </div>
@@ -42,14 +42,16 @@ export function AssistantMessage({
   recovery?: ReactNode;
 }) {
   return (
-    <div className="anim-rise flex gap-3">
-      <BotFace name={author ?? title} size={26} className="mt-0.5" />
-      <div className="min-w-0 flex-1 text-[13px] leading-relaxed">
-        {showAuthor && <div className="mb-0.5 text-xs font-medium text-ink-2">{author ?? "Removed agent"}</div>}
+    <div className="anim-rise group/reply flex gap-3">
+      <BotFace name={author ?? title} size={28} />
+      <div className="min-w-0 flex-1 pt-0.5 text-[15px] leading-relaxed">
+        {showAuthor && (
+          <div className="mb-1 text-[13px] font-semibold leading-tight text-ink">{author ?? "Removed agent"}</div>
+        )}
         {m.toolCalls && m.toolCalls.length > 0 && (
-          <details className="mb-3 overflow-hidden rounded-xl border border-border">
-            <summary className="cursor-pointer px-3 py-2 text-xs text-ink-3">
-              {m.toolCalls.length} step{m.toolCalls.length === 1 ? "" : "s"} · View details
+          <details className="mb-2 overflow-hidden rounded-xl open:border open:border-border">
+            <summary className="w-fit cursor-pointer py-1 text-xs text-ink-3 hover:text-ink">
+              {m.toolCalls.length} step{m.toolCalls.length === 1 ? "" : "s"}
             </summary>
             {m.toolCalls.map((tc) => (
               <ToolRow key={tc.id} call={tc} />
@@ -75,8 +77,8 @@ export function AssistantMessage({
           </div>
         )}
         {m.usage && (
-          <details className="mt-2 text-xs text-ink-3">
-            <summary className="cursor-pointer">Usage</summary>
+          <details className="mt-1 text-xs text-ink-3 opacity-0 transition-opacity focus-within:opacity-100 open:opacity-100 group-hover/reply:opacity-100">
+            <summary className="w-fit cursor-pointer">Usage</summary>
             <div className="mt-1 flex gap-2">
               <span>{fmtTokens(m.usage.inputTokens + m.usage.outputTokens)} tok</span>
               {m.usage.costUsd > 0 && <span>{fmtUsd(m.usage.costUsd)}</span>}

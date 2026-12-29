@@ -183,8 +183,8 @@ is edited in two places.
   loop, live progress), setup (prompt, model, runtime), skills and connected
   services (GitHub, Slack, Notion), knowledge and activity. Each agent is **Active** or **Paused**: a
   paused agent skips its schedules and declines phone messages
-- **Packs** — one page per pack: its agents, details, MCP servers,
-  environment, sharing (`.gap` file or share code) and a raw-JSON escape
+- **Packs** — one page per pack: its agents, knowledge, schedules and
+  activity, plus settings (details, MCP servers, environment), sharing (`.gap` file or share code) and a raw-JSON escape
   hatch. New packs come from the step-by-step builder or the **Architect**
   (describe a goal, Claude designs the pack); ready-made ones from the
   **Marketplace**: *Market Research Desk* (stock research — news and
@@ -208,19 +208,20 @@ is edited in two places.
 - **Skills** — web search and full-page reading, JavaScript and a Python
   sandbox, file browsing and reading, HTTP, memory, and **Computer**: an
   opt-in skill giving `run_shell`, `write_file`, `send_file` and desktop
-  control (`screenshot`, `click`, `type_text`, `press_key`, `scroll`). Every
-  machine action asks first, showing the exact command, path or keystrokes;
-  denial is the default. File access is scoped to `$HOME` with credential
+  control (`screenshot`, `click`, `type_text`, `press_key`, `scroll`). At the
+  Mac, every machine action asks first, showing the exact command, path or
+  keystrokes; denial is the default. From your phone, only the ones that
+  matter do (see below). File access is scoped to `$HOME` with credential
   folders (`.ssh`, `.aws`, `.gnupg`, gcloud) blocked outright
 - **Claude Code runtime** — in-built bridge to the local CLI: auto-detect or
   in-app install, $0 API cost, pack MCP servers + env mounted per turn
 - **Remote** — message a pack or an agent from your phone over Telegram or
   Discord and have it work on this Mac (see below)
-- **Schedules** — cron routines per agent; minutes missed while the window
+- **Schedules** — cron routines per agent, on their pack's Schedules tab; minutes missed while the window
   was throttled are caught up
-- **Activity** — every run with token and cost accounting, plus spend and
-  reliability over time. A message to a pack is one entry under the pack's
-  name that opens onto each agent it ran; an agent's own Activity tab shows
+- **Activity** — on each pack's page: every run with token and cost accounting, plus spend and
+  reliability over time. A message to a pack is one entry
+  that opens onto each agent it ran; an agent's own Activity tab shows
   only what it did on its own (direct chats, phone, schedules)
 - **Terminal** — a real shell (desktop only)
 - **Settings** — runtime, API key, default model, theme, price overrides,
@@ -248,7 +249,7 @@ In **Explore**, choose **Personal Assistant** to start chatting with Clover.
 Memory notes wait for review under **Customize → Knowledge**. Ask Clover for a
 recurring routine and approve the time and instructions in Forge. No routine
 runs on installation. Approved routines run while Forge is open, and their
-results are available under **Activity**.
+results are available under the pack's **Activity**.
 
 ### Pack chat
 
@@ -314,16 +315,23 @@ and tell me what failed", "open Figma and screenshot the dashboard".
   minutes, work once, and burn after 5 wrong guesses; everyone else gets a
   refusal and shows up in the Remote activity log.
 - **Remote control** (per bot, off by default). With it on, the agent may run
-  commands, edit files, look at the screen, click and type — and **every
-  action is sent to your phone first** with *Approve*, *Allow 15 min* and
-  *Deny* buttons. Discord gives you a command with the request ID, such as
-  `approve abc123xy` or `deny abc123xy`. Use `/pending` to recover the ID. These
-  commands work without a mention. Only the paired account that started the task
-  can answer in Discord. The request expires after ten minutes. `trust abc123xy`
-  opens a 15-minute window for that account in that chat when offered.
-  Actions run without asking but are still announced, and
-  anything proposed after the agent read outside content (a web page, a file,
-  command output) asks again regardless. `/lock` ends the window early.
+  commands, edit files, look at the screen, click and type. **You are only
+  asked about decisions that matter.** Everyday steps, like looking through your
+  files or saving a new document or sending you a file, just happen and are listed under Activity.
+  Using the screen is asked once per task. Deleting, changing existing files,
+  sending anything to someone else and running programs always wait for you, in one plain
+  sentence with *Allow*, *Allow 15 min* and *Don't allow*. On Discord, answer
+  with the number in the message: `yes 42` or `no 42` (`details 42` shows the
+  exact action, `/pending` lists what is waiting). Only the paired account that
+  started the task can answer in Discord. The request expires after ten minutes.
+  Risky actions proposed after the agent read outside content (a web page, a
+  file, command output) ask again even inside the 15 minutes. `/lock` ends the
+  window early.
+- **Plain messages.** Replies on your phone never contain code, commands or raw
+  errors. Ask for the code itself and you get it.
+- **Voice notes.** Pick a voice model in **Models → Local → Voice** to turn them
+  into text on this Mac, or add a Groq key under Cloud. You confirm the words
+  before anything happens.
 - **Reply preferences.** Open the Discord connection in Phone access and
   change **Reply without a mention** whenever you like. Turn on **Send Mac
   approvals to this chat** to receive requests for desktop tasks too. Before

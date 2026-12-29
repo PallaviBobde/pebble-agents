@@ -4,8 +4,8 @@
  */
 import type { Channel } from "@/types/domain";
 import type { ChannelRef } from "@/lib/security/approval";
+import { logger } from "@/lib/platform/log";
 import { invoke } from "@/lib/platform";
-import { errorMessage } from "@/lib/shared/runError";
 import { sendImageToChannel } from "@/lib/tools";
 import { useConversations } from "@/stores/conversations";
 import { useSettings } from "@/stores/settings";
@@ -17,15 +17,16 @@ import { isRestricted, runtimeFor } from "@/lib/security/agentPermissions";
 
 export const HELP = [
   "Just message me what you need — I'll do it and report back.",
-  "In a pack, start with @Name to pick who answers.",
+  "I only stop to ask about things that matter, like deleting or installing something.",
+  "To pick who answers in a team, start with their @Name.",
   "",
-  "/pending — show approval requests waiting for you",
-  "/status — what I'm doing, and whether remote control is on",
+  "/pending — show questions waiting for your answer",
+  "/status — what I’m doing right now",
   "/stop — stop the current task",
   "/new — start a fresh conversation",
-  "/live — three screenshots five seconds apart, /stop to cancel",
-  "/screenshot — see your screen right now",
-  '/lock — end an "Allow 15 min" window',
+  "/live — three pictures of your screen, five seconds apart",
+  "/screenshot — a picture of your screen right now",
+  "/lock — stop “Allow 15 min” early",
   "/unpair — disconnect this chat",
 ].join("\n");
 
@@ -55,11 +56,17 @@ function remoteState({ host, channel, chatKey, ref }: CommandContext): string {
     : `${host.name} · ${labels[runtimeFor(host, settings.runtime)]}`;
   return [
     who,
-    busy ? "Working on a task (/stop to cancel)" : "Idle",
-    channel.remoteControl ? "Remote control: on — machine actions ask you first" : "Remote control: off — chat only",
-    until > Date.now() ? `Trust window: until ${new Date(until).toLocaleTimeString()}` : "Trust window: off",
-    `Keep Mac awake: ${settings.keepAwake ? "on" : "off"}`,
-  ].join("\n");
+    busy ? "Working on something (send /stop to cancel)" : "Free, waiting for your next message",
+    channel.remoteControl
+      ? "I can use your Mac, and ask before anything important"
+      : "I can chat, but not use your Mac",
+    until > Date.now()
+      ? `You allowed everything until ${new Date(until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
+      : "",
+    settings.keepAwake ? "Your Mac is being kept awake" : "Your Mac may go to sleep, and then I can’t answer",
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 const help: Command = ({ host, ref }) =>
@@ -67,6 +74,9 @@ const help: Command = ({ host, ref }) =>
     sendText(ref, `${host.name} — ${isPack(host) ? host.agents.map((a) => a.name).join(", ") : host.role}\n\n${HELP}`),
   );
 
+const log = logger("channels");
+const NO_SCREEN =
+  "⚠️ I couldn’t take a picture of your screen. Forge may need permission: System Settings, Privacy & Security, Screen Recording.";
 const live = new Map<string, AbortController>();
 async function sendFrames({ ref, host, chatKey }: CommandContext, controller: AbortController) {
   const allowed = () => {
@@ -79,7 +89,7 @@ async function sendFrames({ ref, host, chatKey }: CommandContext, controller: Ab
   };
   try {
     if (!allowed()) {
-      await sendText(ref, "Live screenshots require remote control and an unrestricted assistant.");
+      await sendText(ref, "I can’t show your screen here. Turn on Remote control for this bot in Forge first.");
       return;
     }
     for (let i = 1; i <= 3; i++) {
@@ -90,7 +100,8 @@ async function sendFrames({ ref, host, chatKey }: CommandContext, controller: Ab
       if (i < 3) await new Promise((resolve) => setTimeout(resolve, 5000));
     }
   } catch (e) {
-    if (allowed()) quiet(sendText(ref, errorMessage(e)));
+    log.warn("live screen failed", { error: e });
+    if (allowed()) quiet(sendText(ref, NO_SCREEN));
   } finally {
     if (live.get(chatKey) === controller) live.delete(chatKey);
   }
@@ -99,7 +110,7 @@ async function sendFrames({ ref, host, chatKey }: CommandContext, controller: Ab
 const COMMANDS: Record<string, Command> = {
   start: help,
   help,
-  pending: ({ ref }) => quiet(sendText(ref, pendingActions(ref).join("\n") || "No approval requests waiting for you.")),
+  pending: ({ ref }) => quiet(sendText(ref, pendingActions(ref).join("\n\n") || "Nothing is waiting for your answer.")),
   status: (c) => quiet(sendText(c.ref, remoteState(c))),
   live: (c) => {
     if (live.has(c.chatKey)) return;
@@ -124,7 +135,7 @@ const COMMANDS: Record<string, Command> = {
   lock: ({ ref, chatKey }) => {
     rt().setTrust(trustKey(ref), null);
     rt().setTrust(chatKey, null);
-    quiet(sendText(ref, "🔒 Locked — every action asks you first again."));
+    quiet(sendText(ref, "🔒 Done. I’ll ask before anything important again."));
   },
   unpair: ({ host, channel, ref, msg }) => {
     removeOwner(host.id, channel, msg.sender_id);
@@ -133,11 +144,16 @@ const COMMANDS: Record<string, Command> = {
   },
   screenshot: async ({ channel, ref, host }) => {
     if (isPack(host) ? host.agents.length > 0 && host.agents.every(isRestricted) : isRestricted(host)) {
-      quiet(sendText(ref, "This connection’s assistants do not have screen access."));
+      quiet(sendText(ref, "I’m not allowed to see your screen."));
       return;
     }
     if (!channel.remoteControl) {
-      quiet(sendText(ref, "Remote control is off for this bot — turn it on in Forge → Remote."));
+      quiet(
+        sendText(
+          ref,
+          "I can’t see your screen yet. In Forge on your Mac, open Phone access and turn on Remote control.",
+        ),
+      );
       return;
     }
     // An owner asking for it directly is the approval.
@@ -145,7 +161,8 @@ const COMMANDS: Record<string, Command> = {
       const shot = await invoke<{ path: string }>("screen_capture");
       await sendImageToChannel(ref, shot.path, "Your screen");
     } catch (e) {
-      quiet(sendText(ref, `⚠️ ${errorMessage(e)}`));
+      log.warn("screenshot failed", { error: e });
+      quiet(sendText(ref, NO_SCREEN));
     }
   },
 };

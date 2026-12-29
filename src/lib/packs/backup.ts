@@ -15,6 +15,7 @@ import { normalizeGap } from "./gapSchema";
 import { discardPendingWrites, flushPendingWrites, pendingWriteSnapshot } from "@/lib/platform/persistStorage";
 import { InvalidPayload } from "@/lib/shared/validate";
 import { GITHUB_PERMISSION_STORAGE } from "@/stores/githubPermissions";
+import { saveTextFile, type SaveResult } from "@/lib/platform/saveFile";
 
 /** A persisted channel or connector, as raw JSON: only its id is relied on. */
 type Stored = { id: string } & Record<string, unknown>;
@@ -25,7 +26,16 @@ const SETTINGS_KEY = "forge.settings";
 const GAPS_KEY = "forge.gaps";
 const PUBLISHED_KEY = "forge.published";
 /** Fields that must never leave the device inside a backup file. */
-const SECRET_FIELDS = ["apiKey", "ccToken", "provider", "lastUsed", "cleanup", "checkedModels", "voiceKey"] as const;
+const SECRET_FIELDS = [
+  "apiKey",
+  "ccToken",
+  "provider",
+  "lastUsed",
+  "cleanup",
+  "checkedModels",
+  "voiceKey",
+  "localMedia",
+] as const;
 
 const isForgeKey = (k: string) => k.startsWith("forge.");
 
@@ -221,4 +231,11 @@ export function applyBackup(raw: unknown, store: Storage = localStorage): void {
       // If the restored blob is unreadable, leave it; the user can re-enter.
     }
   }
+}
+
+/** Save everything on this device, without credentials, to a file the user picks. */
+export function saveBackup(): Promise<SaveResult> {
+  const payload = JSON.stringify({ magic: BACKUP_MAGIC, exportedAt: Date.now(), data: collectBackup() }, null, 2);
+  const name = `forge-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  return saveTextFile(name, payload, { name: "Forge backup", extensions: ["json"] });
 }

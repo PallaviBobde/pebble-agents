@@ -1,53 +1,11 @@
 import { useState } from "react";
 import clsx from "clsx";
-import { Button, Field, Modal } from "./ui";
-import { Icon } from "./Icon";
+import { Button, Field, Modal } from "@/components/ui";
+import { Icon } from "@/components/Icon";
 import { useGaps } from "@/stores/gaps";
-import { useMemory, type MemoryOwner } from "@/stores/memory";
+import { useMemory } from "@/stores/memory";
 import { extractText, KNOWLEDGE_ACCEPT, ExtractError } from "@/lib/knowledge/extractText";
 import { prepareDoc } from "@/lib/knowledge";
-import { isRestricted } from "@/lib/security/agentPermissions";
-
-/**
- * Who gets the item, encoded as `pack:<id>` (shared by every agent in the
- * pack) or `agent:<id>` (that agent only). Fixed when opened from a pack or an
- * agent; picked otherwise.
- */
-type Target = string;
-const parseTarget = (t: Target): MemoryOwner | undefined =>
-  t.startsWith("pack:") ? { gapId: t.slice(5) } : t.startsWith("agent:") ? { agentId: t.slice(6) } : undefined;
-
-function TargetPicker({ value, onChange }: { value: Target; onChange: (t: Target) => void }) {
-  const gaps = useGaps((s) => s.gaps);
-  return (
-    <Field label="Who can use it?">
-      <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
-        {gaps
-          .filter((g) => g.agents.some((agent) => !isRestricted(agent)))
-          .map((g) => (
-            <optgroup key={g.id} label={g.name}>
-              <option value={`pack:${g.id}`}>
-                {g.agents.some(isRestricted) ? "General assistants in" : "Everyone in"} {g.name}
-              </option>
-              {g.agents
-                .filter((agent) => !isRestricted(agent))
-                .map((a) => (
-                  <option key={a.id} value={`agent:${a.id}`}>
-                    {a.name} only
-                  </option>
-                ))}
-            </optgroup>
-          ))}
-      </select>
-    </Field>
-  );
-}
-
-function useInitialTarget(agentId?: string, gapId?: string): Target {
-  const first = useGaps((s) => s.gaps.find((gap) => gap.agents.some((agent) => !isRestricted(agent)))?.id);
-  if (agentId) return `agent:${agentId}`;
-  return gapId || first ? `pack:${gapId ?? first}` : "";
-}
 
 /* ------------------------------- Documents ------------------------------- */
 
@@ -91,13 +49,11 @@ export function AddDocumentDialog({
 }) {
   const addAgentDoc = useGaps((s) => s.addKnowledge);
   const addPackDoc = useGaps((s) => s.addPackKnowledge);
-  const [target, setTarget] = useState(useInitialTarget(agentId, gapId));
-  const addKnowledge = (t: Target, doc: Parameters<typeof addAgentDoc>[1]) => {
+  const addKnowledge = (doc: Parameters<typeof addAgentDoc>[1]) => {
     // Read once, now: its passages are processed and saved in the background.
     void prepareDoc(doc.content);
-    const o = parseTarget(t);
-    if (o && "gapId" in o) addPackDoc(o.gapId, doc);
-    else if (o) addAgentDoc(o.agentId, doc);
+    if (agentId) addAgentDoc(agentId, doc);
+    else if (gapId) addPackDoc(gapId, doc);
     onSave?.();
   };
   const [title, setTitle] = useState("");
@@ -107,14 +63,14 @@ export function AddDocumentDialog({
   const [drag, setDrag] = useState(false);
 
   const addFiles = async (files: File[]) => {
-    if (!files.length || !target || busy) return;
+    if (!files.length || busy) return;
     setBusy(true);
     setError("");
     const failed: string[] = [];
     for (const file of files) {
       try {
         const text = await extractText(file);
-        addKnowledge(target, { title: file.name, content: text, bytes: text.length, source: "upload" });
+        addKnowledge({ title: file.name, content: text, bytes: text.length, source: "upload" });
       } catch (e) {
         failed.push(e instanceof ExtractError ? e.message : `Couldn't read "${file.name}".`);
       }
@@ -125,8 +81,8 @@ export function AddDocumentDialog({
   };
 
   const addPasted = () => {
-    if (!title.trim() || !content.trim() || !target) return;
-    addKnowledge(target, { title: title.trim(), content: content.trim(), bytes: content.trim().length });
+    if (!title.trim() || !content.trim()) return;
+    addKnowledge({ title: title.trim(), content: content.trim(), bytes: content.trim().length });
     onClose();
   };
 
@@ -140,7 +96,6 @@ export function AddDocumentDialog({
       width={560}
     >
       <div className="space-y-4">
-        {!agentId && !gapId && <TargetPicker value={target} onChange={setTarget} />}
         {audience && (
           <p className="text-sm text-ink-2">
             Available to <strong>{audience}</strong> in future chats.
@@ -212,7 +167,7 @@ export function AddDocumentDialog({
           <Button onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={addPasted} disabled={busy || !title.trim() || !content.trim() || !target}>
+          <Button variant="primary" onClick={addPasted} disabled={busy || !title.trim() || !content.trim()}>
             Add text
           </Button>
         </div>
@@ -259,10 +214,9 @@ export function AddMemoryDialog({
   onClose: () => void;
 }) {
   const remember = useMemory((s) => s.remember);
-  const [target, setTarget] = useState(useInitialTarget(agentId, gapId));
   const [text, setText] = useState("");
   const save = () => {
-    const owner = parseTarget(target);
+    const owner = agentId ? { agentId } : gapId ? { gapId } : undefined;
     if (!text.trim() || !owner) return;
     // Written by you, so it's kept as-is — no approval step.
     remember(owner, text);
@@ -272,7 +226,6 @@ export function AddMemoryDialog({
   return (
     <Modal open onClose={onClose} title="Add memory">
       <div className="space-y-4">
-        {!agentId && !gapId && <TargetPicker value={target} onChange={setTarget} />}
         {audience && (
           <p className="text-sm text-ink-2">
             Available to <strong>{audience}</strong> in future chats.
@@ -290,7 +243,7 @@ export function AddMemoryDialog({
         </Field>
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" onClick={save} disabled={!text.trim() || !target}>
+          <Button variant="primary" onClick={save} disabled={!text.trim()}>
             Remember
           </Button>
         </div>

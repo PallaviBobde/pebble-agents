@@ -43,7 +43,7 @@ export async function saveTextFile(
 }
 
 export const saveVideo = (blob: Blob) => saveMedia(blob, "mp4");
-export async function saveMedia(blob: Blob, ext: "mp4" | "png" | "jpeg" | "webp") {
+export async function saveMedia(blob: Blob, ext: "mp4" | "webm" | "png" | "jpeg" | "webp") {
   const defaultPath = "forge-output." + ext;
   if (isDesktop()) {
     const { save } = await import("@tauri-apps/plugin-dialog");

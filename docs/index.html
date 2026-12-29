@@ -201,7 +201,7 @@
         <div class="copy">
           <span class="label">Computer access</span>
           <h3>Let an agent use the machine. On a leash.</h3>
-          <p>Turn it on per agent and it can run commands, write files, take screenshots and click — every action stops and shows you exactly what it's about to do.</p>
+          <p>Turn it on per agent and it can run commands, write files, take screenshots and click — at your Mac, every action stops and shows you exactly what it's about to do. From your phone, you're only asked about what matters.</p>
           <ul>
             <li>Deny is the default; nothing runs unasked</li>
             <li>Scoped to your home folder; <span class="mono">.ssh</span>, <span class="mono">.aws</span> and other key folders are blocked outright</li>
@@ -241,19 +241,19 @@
         <div class="copy">
           <span class="label">Remote</span>
           <h3>Message your Mac from your phone.</h3>
-          <p>Connect a pack or an agent to a Telegram or Discord bot, pair your phone with a one-time code, and ask for things from anywhere. Anything that touches the machine asks your phone first.</p>
+          <p>Connect a pack or an agent to a Telegram or Discord bot, pair your phone with a one-time code, and ask for things from anywhere. Everyday steps just happen; anything important asks your phone first.</p>
           <ul>
             <li>Only paired phones get answers; everyone else is logged and refused</li>
             <li>Approve once, allow for 15 minutes, or <span class="mono">/lock</span> it all down</li>
           </ul>
         </div>
-        <div class="phone" id="v-phone" role="img" aria-label="A Telegram chat: you ask for a file, the agent asks to run a command, you approve, and it sends the file">
+        <div class="phone" id="v-phone" role="img" aria-label="A Telegram chat: you ask for a file and to delete an old draft, the agent asks before deleting, you allow it, and the file arrives">
           <div class="bar"><span class="mark m-ember">SC</span><div>Scout<small>● online · on your Mac</small></div></div>
           <div class="chat">
-            <div class="b me">find last week's invoice PDF and send it to me</div>
+            <div class="b me">send me last week's invoice PDF and delete the old draft</div>
             <div class="b typing"><i></i><i></i><i></i></div>
-            <div class="b ask">🔐 Run a command on your computer?<br><code>mdfind -onlyin ~/Documents "invoice"</code><div class="btns"><span class="approve">Approve</span><span>15 min</span><span>Deny</span></div></div>
-            <div class="b it">Found <b>Invoice-0412.pdf</b> — sending it now.</div>
+            <div class="b ask">🔐 Scout wants to delete “Invoice-draft.pdf”.<div class="btns"><span class="approve">Allow</span><span>Allow 15 min</span><span>Don't allow</span></div></div>
+            <div class="b it">Deleted the draft. Here is <b>Invoice-0412.pdf</b>.</div>
             <div class="b it file"><span class="ftype pdf">PDF</span> Invoice-0412.pdf <small class="mono">212 KB</small></div>
           </div>
         </div>

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, type ReactElement, type ReactNode } from "react";
 import { HashRouter, Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import { Shell } from "@/components/Shell";
+import { ChatsLayout } from "@/components/ChatList";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Spinner } from "@/components/ui";
 import { useSettings } from "@/stores/settings";
@@ -20,16 +21,11 @@ const PackChatView = lazy(() => import("@/views/PackChat").then((m) => ({ defaul
 const SettingsView = lazy(() => import("@/views/Settings").then((m) => ({ default: m.SettingsView })));
 const MarketplaceView = lazy(() => import("@/views/Marketplace").then((m) => ({ default: m.MarketplaceView })));
 const ArchitectView = lazy(() => import("@/views/Architect").then((m) => ({ default: m.ArchitectView })));
-const KnowledgeView = lazy(() => import("@/views/Knowledge").then((m) => ({ default: m.KnowledgeView })));
 const RemoteView = lazy(() => import("@/views/Remote").then((m) => ({ default: m.RemoteView })));
 const OfficeView = lazy(() => import("@/views/Office").then((m) => ({ default: m.OfficeView })));
-const SchedulesView = lazy(() => import("@/views/Schedules").then((m) => ({ default: m.SchedulesView })));
 const TerminalView = lazy(() => import("@/views/Terminal").then((m) => ({ default: m.TerminalView })));
-const RunsView = lazy(() => import("@/views/Runs").then((m) => ({ default: m.RunsView })));
-const ObservabilityView = lazy(() => import("@/views/Observability").then((m) => ({ default: m.ObservabilityView })));
 const WorkshopView = lazy(() => import("@/views/Workshop").then((m) => ({ default: m.WorkshopView })));
 const GapEditorView = lazy(() => import("@/views/workshop/GapEditor").then((m) => ({ default: m.GapEditorView })));
-const MemoryView = lazy(() => import("@/views/Memory").then((m) => ({ default: m.MemoryView })));
 
 function Loading() {
   return (
@@ -55,7 +51,8 @@ function lazyRoute(el: ReactElement) {
  */
 function RouteBoundary({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
-  return <ErrorBoundary key={pathname}>{children}</ErrorBoundary>;
+  // Chats share one boundary, so the list beside them keeps its place.
+  return <ErrorBoundary key={pathname.startsWith("/agents") ? "/agents" : pathname}>{children}</ErrorBoundary>;
 }
 
 export function App() {
@@ -113,12 +110,13 @@ export function App() {
             <Route path="/office" element={lazyRoute(<OfficeView />)} />
             <Route path="/gaps" element={<GapsView />} />
             <Route path="/gaps/:id" element={lazyRoute(<GapEditorView />)} />
-            <Route path="/agents" element={<AgentsView />} />
-            <Route path="/agents/:id" element={lazyRoute(<AgentDetailView />)} />
-            <Route path="/agents/pack/:id" element={lazyRoute(<PackChatView />)} />
+            <Route element={<ChatsLayout />}>
+              <Route path="/agents" element={<AgentsView />} />
+              <Route path="/agents/:id" element={lazyRoute(<AgentDetailView />)} />
+              <Route path="/agents/pack/:id" element={lazyRoute(<PackChatView />)} />
+            </Route>
             {/* Brains were folded into agents (lib/foldBrains). */}
             <Route path="/brains/*" element={<Navigate to="/agents" replace />} />
-            <Route path="/memory" element={lazyRoute(<MemoryView />)} />
             <Route path="/workshop" element={lazyRoute(<WorkshopView />)} />
             {/* The pack editor used to live here; one page per pack now. */}
             <Route path="/workshop/:id" element={<PackRedirect />} />
@@ -126,11 +124,11 @@ export function App() {
             <Route path="/channels" element={<Navigate to="/remote" replace />} />
             <Route path="/architect" element={lazyRoute(<ArchitectView />)} />
             <Route path="/marketplace" element={lazyRoute(<MarketplaceView />)} />
-            <Route path="/knowledge" element={lazyRoute(<KnowledgeView />)} />
-            <Route path="/schedules" element={lazyRoute(<SchedulesView />)} />
+            {/* Each pack keeps its own knowledge, schedules and activity now. */}
+            {["/knowledge", "/memory", "/schedules", "/runs", "/observability"].map((path) => (
+              <Route key={path} path={path} element={<Navigate to="/gaps" replace />} />
+            ))}
             <Route path="/terminal" element={lazyRoute(<TerminalView />)} />
-            <Route path="/runs" element={lazyRoute(<RunsView />)} />
-            <Route path="/observability" element={lazyRoute(<ObservabilityView />)} />
             {/* Services are connected per agent, in its Skills tab. */}
             <Route path="/integrations" element={<Navigate to="/agents" replace />} />
             <Route path="/settings" element={lazyRoute(<SettingsView />)} />

@@ -1,24 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Icon } from "./Icon";
-import { more, primary, settings, tools, workspace, type Destination } from "./workspaceNav";
+import { destinations as pages, tools, type Destination } from "./workspaceNav";
 import { useGaps } from "@/stores/gaps";
+import { useRoutines } from "@/stores/routines";
 import { useSettings } from "@/stores/settings";
 import { useConversations } from "@/stores/conversations";
 import { conversationPath } from "@/lib/ui/destinations";
 
 const destinations: Destination[] = [
-  ...primary,
-  ...workspace,
-  settings,
+  ...pages,
   ...tools,
-  ...more,
   { label: "Build a pack", keywords: "new pack", icon: "hammer", to: "/workshop" },
   { label: "Describe a pack to the Architect", icon: "spark", to: "/architect" },
-  { label: "Memory", icon: "memory", to: "/memory" },
-  { label: "Insights", icon: "chart", to: "/observability" },
-  { label: "Profile and appearance", icon: "user", keywords: "name theme", to: "/settings?tab=appearance" },
-  { label: "Data and backup", icon: "download", keywords: "export import restore", to: "/settings?tab=data" },
 ];
 
 export function CommandPalette() {
@@ -48,6 +42,7 @@ function SearchDialog({ close }: { close: () => void }) {
   const navigate = useNavigate();
   const theme = useSettings((s) => s.theme);
   const gaps = useGaps((s) => s.gaps);
+  const routines = useRoutines((s) => s.routines);
   const conversations = useConversations((s) => s.conversations);
   const names = new Map<string, string>();
   const commands = destinations.map(({ label, to, keywords, icon }) => ({
@@ -69,6 +64,20 @@ function SearchDialog({ close }: { close: () => void }) {
         run: () => navigate("/agents/" + a.id),
       });
     }
+    const docs = [
+      ...(gap.knowledge ?? []).map((d) => ({ d, to: `/gaps/${gap.id}?section=knowledge` })),
+      ...gap.agents.flatMap((a) => a.knowledge.map((d) => ({ d, to: `/agents/${a.id}?tab=knowledge` }))),
+    ];
+    for (const { d, to } of docs)
+      commands.push({ label: d.title, icon: "book", hint: gap.name, keywords: "document", run: () => navigate(to) });
+    for (const r of routines.filter((r) => gap.agents.some((a) => a.id === r.agentId)))
+      commands.push({
+        label: r.name,
+        icon: "clock",
+        hint: gap.name,
+        keywords: "schedule routine",
+        run: () => navigate(`/gaps/${gap.id}?section=schedules`),
+      });
     commands.push({
       label: gap.name,
       icon: "grid",

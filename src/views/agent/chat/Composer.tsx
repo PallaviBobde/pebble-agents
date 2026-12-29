@@ -1,4 +1,4 @@
-import { useLayoutEffect, type RefObject } from "react";
+import { useLayoutEffect, type ReactNode, type RefObject } from "react";
 import { Icon } from "@/components/Icon";
 
 const MAX_HEIGHT = 160;
@@ -16,6 +16,7 @@ export function Composer({
   onStop,
   actionsRef,
   onActions,
+  children,
 }: {
   draft: string;
   onDraft: (text: string) => void;
@@ -31,6 +32,8 @@ export function Composer({
   actionsRef: RefObject<HTMLButtonElement | null>;
   /** Opens the "+" menu; omitted for assistants that may not use it. */
   onActions?: () => void;
+  /** What applies to this message (who answers, with what), in the row under it. */
+  children?: ReactNode;
 }) {
   useLayoutEffect(() => {
     const input = inputRef.current;
@@ -41,20 +44,7 @@ export function Composer({
   }, [draft, inputRef]);
 
   return (
-    <div className="relative flex items-end gap-2 rounded-2xl border border-border bg-surface p-2.5 shadow-sm transition-colors focus-within:border-brand/70 focus-within:ring-2 focus-within:ring-brand/10">
-      {onActions && (
-        <button
-          type="button"
-          ref={actionsRef}
-          className="btn-ghost h-8 w-8 shrink-0 px-0"
-          aria-label="Chat actions"
-          title="Add a document, memory, or routine"
-          disabled={disabled}
-          onClick={onActions}
-        >
-          <Icon name="plus" size={17} />
-        </button>
-      )}
+    <div className="rounded-2xl border border-border-strong/40 bg-surface p-2 transition-colors focus-within:border-brand/70 focus-within:ring-2 focus-within:ring-brand/10">
       <textarea
         aria-label="Message"
         ref={inputRef}
@@ -62,7 +52,7 @@ export function Composer({
         rows={1}
         placeholder={placeholder}
         disabled={disabled}
-        className="max-h-40 min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-[15px] outline-none placeholder:text-ink-3"
+        className="block max-h-40 w-full resize-none bg-transparent px-2 pb-1 pt-1.5 text-[15px] outline-none placeholder:text-ink-3"
         onChange={(e) => onDraft(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -71,26 +61,44 @@ export function Composer({
           }
         }}
       />
-      {streaming && draft.trim() && (
-        <button className="btn-primary h-8 w-8 px-0" onClick={onSubmit} aria-label="Send while running">
-          <Icon name="send" size={14} />
-        </button>
-      )}
-      {streaming ? (
-        <button className="btn-outline h-8 w-8 px-0 text-danger" onClick={onStop} title="Stop" aria-label="Stop">
-          <Icon name="stop" size={14} />
-        </button>
-      ) : (
-        <button
-          className="btn-primary h-8 w-8 px-0"
-          onClick={onSubmit}
-          disabled={!draft.trim() || busy || disabled}
-          title="Send (Enter)"
-          aria-label="Send"
-        >
-          <Icon name="send" size={14} />
-        </button>
-      )}
+      <div className="mt-1 flex items-center gap-2 text-xs text-ink-3">
+        {onActions && (
+          <button
+            type="button"
+            ref={actionsRef}
+            className="btn-ghost h-8 w-8 shrink-0 px-0"
+            aria-label="Chat actions"
+            title="Add a document, memory, or routine"
+            disabled={disabled}
+            onClick={onActions}
+          >
+            <Icon name="plus" size={17} />
+          </button>
+        )}
+        {children}
+        <div className="ml-auto flex shrink-0 gap-2">
+          {streaming && draft.trim() && (
+            <button className="btn-primary h-8 w-8 px-0" onClick={onSubmit} aria-label="Send while running">
+              <Icon name="send" size={14} />
+            </button>
+          )}
+          {streaming ? (
+            <button className="btn-outline h-8 w-8 px-0 text-danger" onClick={onStop} title="Stop" aria-label="Stop">
+              <Icon name="stop" size={14} />
+            </button>
+          ) : (
+            <button
+              className="btn-primary h-8 w-8 px-0"
+              onClick={onSubmit}
+              disabled={!draft.trim() || busy || disabled}
+              title="Send (Enter)"
+              aria-label="Send"
+            >
+              <Icon name="send" size={14} />
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

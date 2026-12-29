@@ -15,11 +15,11 @@ export function ConfigTab({ agent }: { agent: Agent }) {
   const sampling = supportsSampling(agent.model);
 
   return (
-    <div className="space-y-6">
+    <div className="grid items-start gap-4 lg:grid-cols-2">
       <Card>
         <CardHeader title="About your assistant" hint="Changes save as you type." />
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
             <Field label="Name">
               <input
                 className="input"
@@ -119,7 +119,7 @@ export function ConfigTab({ agent }: { agent: Agent }) {
           }
         />
         <textarea
-          className="input min-h-[260px] resize-y font-mono text-xs leading-relaxed"
+          className="input min-h-[26rem] resize-y font-mono text-xs leading-relaxed"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
         />

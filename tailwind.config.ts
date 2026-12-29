@@ -7,6 +7,7 @@ export default {
       colors: {
         // Semantic tokens map to CSS variables so themes can swap at runtime.
         bg: "rgb(var(--bg) / <alpha-value>)",
+        frame: "rgb(var(--frame) / <alpha-value>)",
         surface: "rgb(var(--surface) / <alpha-value>)",
         "surface-2": "rgb(var(--surface-2) / <alpha-value>)",
         "surface-3": "rgb(var(--surface-3) / <alpha-value>)",
@@ -28,12 +29,12 @@ export default {
         sans: ["var(--f-sans)"],
         mono: ["var(--f-mono)"],
       },
-      // Crisp, tool-like corners instead of soft pills.
+      // Controls, then cards, then the panel around them: each a step rounder.
       borderRadius: {
-        md: "4px",
-        lg: "6px",
-        xl: "6px",
-        "2xl": "8px",
+        md: "6px",
+        lg: "8px",
+        xl: "10px",
+        "2xl": "14px",
       },
       boxShadow: {
         soft: "0 1px 0 rgb(0 0 0 / 0.04), 0 16px 40px -12px rgb(0 0 0 / 0.45)",

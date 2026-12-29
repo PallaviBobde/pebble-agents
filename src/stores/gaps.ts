@@ -5,6 +5,7 @@ import { deferredStorage } from "@/lib/platform/persistStorage";
 import { nanoid } from "nanoid";
 import { currentModel } from "@/lib/models/catalog";
 import type { Agent, Connector, Channel, Gap, KnowledgeDoc, MarketplaceListing, Skill } from "@/types/domain";
+import { useMemory } from "./memory";
 import { starterGaps } from "@/lib/packs/seed";
 import { stripSecrets } from "@/lib/packs/gapfile";
 import { slugify } from "@/lib/shared/format";
@@ -83,7 +84,12 @@ export const useGaps = create<GapStore>()(
       updateGap: (id, patch) =>
         set((s) => ({ gaps: s.gaps.map((g) => (g.id === id ? touch({ ...g, ...patch }) : g)) })),
 
-      deleteGap: (id) => set((s) => ({ gaps: s.gaps.filter((g) => g.id !== id) })),
+      deleteGap: (id) => {
+        const { clearAgent, clearPack } = useMemory.getState();
+        for (const a of get().findGap(id)?.agents ?? []) clearAgent(a.id);
+        clearPack(id);
+        set((s) => ({ gaps: s.gaps.filter((g) => g.id !== id) }));
+      },
 
       installListing: (listing) => {
         // Listings published before they were scrubbed can still hold a bot
@@ -161,10 +167,13 @@ export const useGaps = create<GapStore>()(
           })),
         })),
 
-      deleteAgent: (agentId) =>
+      deleteAgent: (agentId) => {
+        // Nothing can reach them once their owner is gone.
+        useMemory.getState().clearAgent(agentId);
         set((s) => ({
           gaps: s.gaps.map((g) => ({ ...g, agents: g.agents.filter((a) => a.id !== agentId) })),
-        })),
+        }));
+      },
 
       addSkill: (agentId, skill) =>
         get().updateAgent(agentId, {

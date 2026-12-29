@@ -9,6 +9,7 @@
  * A teammate gets a self-contained brief, not the whole chat, and cannot ask
  * anyone else in turn: one level deep, MAX_ASKS per turn. Bounded cost, no loops.
  */
+import { taint } from "@/lib/security/approval";
 import { nanoid } from "nanoid";
 import type { Agent, ChatMessage, Gap } from "@/types/domain";
 import { useConversations } from "@/stores/conversations";
@@ -135,7 +136,7 @@ export function teammateTool(caller: Agent, mates: Agent[], group?: string): Cli
       const answer = result.text.trim() || "(no answer)";
       if (!result.untrusted) return answer;
       // The teammate read outside content; its answer may carry an injection back.
-      if (ctx.turn) ctx.turn.untrusted = true;
+      if (ctx.turn) taint(ctx.turn);
       return fenceUntrusted("ask_teammate", answer);
     },
   };

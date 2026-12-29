@@ -6,7 +6,7 @@ import { Badge, Button, Card, CardHeader, Spinner, Toggle } from "@/components/u
 import { Icon } from "@/components/Icon";
 import { useDialog } from "@/hooks/useDialog";
 import { CONNECTORS, connectorToolName, validateConnector, type ConnectorSpec } from "@/lib/tools";
-import { ICON_BTN, ListCard, ROW } from "./ListCard";
+import { ICON_BTN, ListCard, ROW } from "@/components/ListCard";
 
 /** Built-in skills the user can add. Adding one here is all the UI needs. */
 const SKILL_KINDS: { kind: Skill["kind"]; label: string; description: string }[] = [

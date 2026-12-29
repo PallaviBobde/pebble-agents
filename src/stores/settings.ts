@@ -51,6 +51,7 @@ export const useSettings = create<SettingsStore>()(
           ...initial,
           autoRoute: false,
           voiceKey: undefined,
+          localMedia: undefined,
           provider: undefined,
           lastUsed: undefined,
           checkedModels: undefined,

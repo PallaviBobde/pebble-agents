@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import clsx from "clsx";
+import { BotFace } from "@/components/BotFace";
 import { Floor } from "@/components/world/Floor";
 import { Icon } from "@/components/Icon";
 import { useNow } from "@/hooks/useNow";
@@ -10,7 +12,7 @@ import { presenceOf, teamStatus } from "@/lib/ui/presence";
 import { useGaps } from "@/stores/gaps";
 import { usePresence } from "@/stores/presence";
 import { useRuns } from "@/stores/runs";
-import type { Agent } from "@/types/domain";
+import type { Agent, Gap } from "@/types/domain";
 
 /** Walk around your team's office and see what everyone is really doing. */
 export function OfficeView() {
@@ -32,25 +34,68 @@ export function OfficeView() {
       </div>
     );
   return (
-    <div className="relative h-screen overflow-hidden">
-      <Floor gaps={gaps} roam selected={selected} onSelect={setSelected} className="office-air h-full" />
-      <header
-        className="pointer-events-none absolute left-4 top-4 rounded-2xl bg-surface/85 px-4 py-3 shadow-soft backdrop-blur"
-        data-tauri-drag-region
-      >
-        <h1 className="text-xl font-semibold tracking-tight">Office</h1>
-        <p role="status" className="mt-0.5 text-sm text-ink-2">
-          {teamStatus(agents, live)}
-        </p>
-      </header>
-      {person ? (
-        <Talk key={person.id} agent={person} onClose={() => setSelected(undefined)} />
-      ) : (
-        <p className="pointer-events-none absolute inset-x-0 bottom-5 text-center text-xs text-ink-3">
-          Click someone to walk over. Drag to look around, scroll to zoom.
-        </p>
-      )}
+    <div className="flex h-full">
+      <div className="relative min-w-0 flex-1 overflow-hidden">
+        <Floor gaps={gaps} roam selected={selected} onSelect={setSelected} className="office-air h-full" />
+        <header
+          className="pointer-events-none absolute left-4 top-4 rounded-2xl bg-surface/85 px-4 py-3 shadow-soft backdrop-blur"
+          data-tauri-drag-region
+        >
+          <h1 className="text-xl font-semibold tracking-tight">Office</h1>
+          <p role="status" className="mt-0.5 text-sm text-ink-2">
+            {teamStatus(agents, live)}
+          </p>
+        </header>
+        {person ? (
+          <Talk key={person.id} agent={person} onClose={() => setSelected(undefined)} />
+        ) : (
+          <p className="pointer-events-none absolute inset-x-0 bottom-5 text-center text-xs text-ink-3">
+            Click someone to walk over. Drag to look around, scroll to zoom.
+          </p>
+        )}
+      </div>
+      <People gaps={gaps} selected={selected} onSelect={setSelected} />
     </div>
+  );
+}
+
+/** Everyone by team and what they are on, so nobody has to be found on the floor. */
+function People({ gaps, selected, onSelect }: { gaps: Gap[]; selected?: string; onSelect: (id: string) => void }) {
+  const live = usePresence();
+  return (
+    <nav aria-label="People" className="hidden w-64 shrink-0 overflow-y-auto border-l border-border px-2 pb-3 lg:block">
+      {gaps
+        .filter((g) => g.agents.length)
+        .map((g) => (
+          <section key={g.id} aria-label={g.name}>
+            <h2 className="truncate px-3 pb-1 pt-5 text-xs font-medium text-ink-3">{g.name}</h2>
+            {g.agents.map((a) => {
+              const { mood, says, turn } = presenceOf(a, live);
+              return (
+                <button
+                  key={a.id}
+                  onClick={() => onSelect(a.id)}
+                  aria-pressed={a.id === selected}
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-1.5 text-left transition-colors hover:bg-surface-2/60 aria-pressed:bg-surface-2"
+                >
+                  <BotFace name={a.name} size={30} mood={mood} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-medium">{a.name}</span>
+                    <span
+                      className={clsx(
+                        "block truncate text-xs",
+                        mood === "ask" ? "text-warn" : turn ? "text-brand" : "text-ink-3",
+                      )}
+                    >
+                      {says || (mood === "sleep" ? "Paused" : "Free")}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </section>
+        ))}
+    </nav>
   );
 }
 

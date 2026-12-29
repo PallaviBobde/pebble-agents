@@ -39,15 +39,18 @@ function workspace() {
   );
   return { user: userEvent.setup(), scout, smith };
 }
-it("exposes Models and Phone access directly, with only the current section highlighted", async () => {
+it("reaches Models and Phone access through Settings, with only the current page highlighted", async () => {
   const { user } = workspace();
-  const nav = within(screen.getByRole("navigation", { name: "Main" }));
-  await user.click(nav.getByRole("link", { name: "Models" }));
+  const rail = within(screen.getByRole("navigation", { name: "Main" }));
+  await user.click(rail.getByRole("link", { name: "Settings" }));
+  const pages = within(screen.getByRole("navigation", { name: "Settings" }));
+  await user.click(pages.getByRole("link", { name: "Models" }));
   expect(screen.getByTestId("current")).toHaveTextContent("/settings?tab=models");
-  expect(nav.getByRole("link", { name: "Models" })).toHaveAttribute("aria-current", "page");
-  expect(screen.getByRole("link", { name: "Settings" })).not.toHaveAttribute("aria-current");
-  await user.click(nav.getByRole("link", { name: "Phone access" }));
+  expect(pages.getByRole("link", { name: "Models" })).toHaveAttribute("aria-current", "page");
+  expect(pages.getByRole("link", { name: "Connection" })).not.toHaveAttribute("aria-current");
+  await user.click(pages.getByRole("link", { name: "Phone access" }));
   expect(screen.getByTestId("current")).toHaveTextContent("/remote");
+  expect(rail.getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
 });
 it("opens a private, editable home draft with the chosen assistant without sending it", async () => {
   const { user, smith } = workspace();
@@ -84,18 +87,15 @@ it("dismisses keyboard search and restores the launcher", async () => {
   expect(launcher).toHaveFocus();
 });
 
-it("opens a media tool from Home and gives the user an in-app way back", async () => {
-  const { user } = workspace();
-  await user.click(screen.getByRole("link", { name: /Create image/ }));
-  expect(screen.getByRole("tab", { name: "Images" })).toHaveAttribute("aria-selected", "true");
-  await user.click(screen.getByRole("button", { name: "Back" }));
-  expect(screen.getByRole("textbox", { name: "New message" })).toBeVisible();
-});
-it("moves through settings tabs from the keyboard", async () => {
-  const { user } = workspace();
-  await user.click(screen.getByRole("link", { name: "Settings" }));
-  screen.getByRole("tab", { name: "Connection" }).focus();
-  await user.keyboard("{End}");
-  expect(screen.getByRole("tab", { name: "Your data" })).toHaveFocus();
-  expect(screen.getByRole("tab", { name: "Your data" })).toHaveAttribute("aria-selected", "true");
+it("Home shows packs, and single agents under their pack only behind their pill", async () => {
+  const { user, scout } = workspace();
+  const team = within(screen.getByRole("region", { name: "Your team" }));
+  expect(team.getByRole("button", { name: /Packs/, pressed: true })).toBeVisible();
+  const toScout = () => team.queryAllByRole("link").filter((a) => a.getAttribute("href") === "/agents/" + scout.id);
+  expect(toScout()).toHaveLength(0);
+  await user.click(team.getByRole("button", { name: /Single agents/ }));
+  const pack = useGaps.getState().findGap(scout.gapId)!;
+  const group = within(team.getByRole("region", { name: pack.name }));
+  await user.click(group.getByRole("link", { name: /Scout/ }));
+  expect(screen.getByTestId("current")).toHaveTextContent("/agents/" + scout.id);
 });

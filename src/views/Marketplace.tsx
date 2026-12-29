@@ -37,24 +37,32 @@ export function MarketplaceView() {
     <div>
       <PageHeader title="Explore" subtitle="Find an assistant by what you want to do." />
       <PageBody className="space-y-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-full max-w-xs">
-            <Icon name="search" size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3" />
+        <div className="space-y-3">
+          <div className="relative max-w-md">
+            <Icon name="search" size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
             <input
-              className="input pl-8"
+              type="search"
+              className="input pl-9"
               aria-label="Search assistants"
+              autoComplete="off"
               placeholder="What do you need help with?"
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
           </div>
-          <select aria-label="Category" className="input w-auto" value={cat} onChange={(e) => setCat(e.target.value)}>
+          <div role="group" aria-label="Category" className="flex flex-wrap gap-1.5">
             {categories.map((c) => (
-              <option key={c} value={c}>
-                {c === "All" ? "All interests" : c}
-              </option>
+              <button
+                key={c}
+                type="button"
+                aria-pressed={cat === c}
+                onClick={() => setCat(c)}
+                className="h-8 rounded-full border border-border px-3 text-[13px] text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink aria-pressed:border-transparent aria-pressed:bg-ink aria-pressed:font-medium aria-pressed:text-bg"
+              >
+                {c}
+              </button>
             ))}
-          </select>
+          </div>
         </div>
 
         {filtered.length === 0 ? (
@@ -62,23 +70,28 @@ export function MarketplaceView() {
             <EmptyState icon="store" title="No assistants match" body="Try a different search or category." />
           </Card>
         ) : (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-3">
             {filtered.map((l) => {
               const installed = installedBySlug.get(l.gap.slug);
               return (
-                <Card key={l.gap.slug} className="flex flex-col p-6">
-                  <div className="portrait-stage mb-4 flex min-h-[112px] items-center justify-center rounded-2xl px-2 pb-1 pt-3">
+                <Card key={l.gap.slug} className="flex flex-col p-4">
+                  <div className="portrait-stage mb-3 flex h-24 items-end justify-center rounded-xl px-2 pb-1">
                     {l.gap.agents.slice(0, 5).map((a) => (
-                      <Buddy key={a.id} name={a.name} className="-mx-2 h-24 w-20" />
+                      <Buddy key={a.id} name={a.name} className="-mx-2 h-20 w-16" />
                     ))}
                     {!l.gap.agents.length && <Avatar name={l.gap.name} tint={l.gap.color} size={48} />}
                   </div>
-                  <h3 className="text-base font-semibold">{l.gap.name}</h3>
+                  <h3 className="text-sm font-semibold">{l.gap.name}</h3>
                   {l.gap.agents.length > 1 && (
-                    <p className="mt-1 text-xs text-ink-3">Group chat · {l.gap.agents.length} teammates</p>
+                    <p className="mt-0.5 text-xs text-ink-3">Group chat · {l.gap.agents.length} teammates</p>
                   )}
-                  <p className="mt-3 line-clamp-3 flex-1 text-sm leading-relaxed text-ink-2">{l.gap.description}</p>
-                  <div className="mt-4">
+                  <p
+                    className="mt-2 line-clamp-2 flex-1 text-[13px] leading-relaxed text-ink-2"
+                    title={l.gap.description}
+                  >
+                    {l.gap.description}
+                  </p>
+                  <div className="mt-3">
                     {installed ? (
                       <Button className="w-full" icon="message" onClick={() => navigate(chatPath(installed))}>
                         Open chat

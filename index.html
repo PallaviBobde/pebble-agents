@@ -7,7 +7,30 @@
     <title>Forge</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- React replaces this. It only becomes visible if the app never starts. -->
+    <div id="root">
+      <style>
+        #boot {
+          font: 15px/1.6 system-ui;
+          color: #9aa0ae;
+          max-width: 26rem;
+          margin: 30vh auto 0;
+          padding: 0 1.5rem;
+          text-align: center;
+          opacity: 0;
+          animation: boot 0s 6s forwards;
+        }
+        @keyframes boot {
+          to {
+            opacity: 1;
+          }
+        }
+      </style>
+      <p id="boot">
+        Forge couldn’t start. Quit and open it again. Your packs and chats are saved on this Mac. If this keeps
+        happening, install the latest version.
+      </p>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

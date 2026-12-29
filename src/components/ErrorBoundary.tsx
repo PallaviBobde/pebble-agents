@@ -1,15 +1,17 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Button, Card } from "./ui";
 import { Icon } from "./Icon";
+import { saveBackup } from "@/lib/packs/backup";
 import { logger } from "@/lib/platform/log";
+import { errorMessage } from "@/lib/shared/runError";
 
 /**
  * Catches render/lifecycle throws so one bad view can't blank the whole window.
  * Desktop has no "reload the tab" reflex, so a crash must stay recoverable
  * from inside the app.
  *
- * Used twice: once at the root (last resort) and once per route, keyed on
- * location so navigating away clears a crashed screen on its own.
+ * Used at the root (last resort), per route, and per chat beside the chat list.
+ * The inner ones are keyed on location, so navigating away clears a crash.
  */
 interface Props {
   children: ReactNode;
@@ -21,7 +23,11 @@ interface Props {
 
 interface State {
   error: Error | null;
+  backup?: string;
 }
+
+/** A screen whose file did not load. React remembers the failure, so only a reload asks again. */
+const LOAD_FAILED = /dynamically imported module|importing a module script|preload css/i;
 
 export class ErrorBoundary extends Component<Props, State> {
   state: State = { error: null };
@@ -35,7 +41,19 @@ export class ErrorBoundary extends Component<Props, State> {
     logger("ui").error("render error", { error, componentStack: info.componentStack });
   }
 
-  private reset = () => this.setState({ error: null });
+  private reset = () => {
+    if (LOAD_FAILED.test(this.state.error?.message ?? "")) window.location.reload();
+    else this.setState({ error: null });
+  };
+
+  private backUp = async () => {
+    try {
+      const { saved } = await saveBackup();
+      if (saved) this.setState({ backup: "Backup saved." });
+    } catch (e) {
+      this.setState({ backup: `Backup failed: ${errorMessage(e)}` });
+    }
+  };
 
   render() {
     const { error } = this.state;
@@ -62,11 +80,21 @@ export class ErrorBoundary extends Component<Props, State> {
                   Try again
                 </Button>
                 {fatal && (
-                  <Button variant="outline" onClick={() => window.location.reload()}>
-                    Reload Forge
-                  </Button>
+                  <>
+                    <Button variant="outline" onClick={() => window.location.reload()}>
+                      Reload Forge
+                    </Button>
+                    <Button variant="ghost" onClick={() => void this.backUp()}>
+                      Back up my work
+                    </Button>
+                  </>
                 )}
               </div>
+              {this.state.backup && (
+                <p role="status" className="mt-3 text-[13px] text-ink-2">
+                  {this.state.backup}
+                </p>
+              )}
             </div>
           </div>
         </Card>

@@ -158,7 +158,7 @@ it("previews a generated cloud image before saving", async () => {
       }),
     ),
   );
-  showLibrary("images");
+  showLibrary("images&where=cloud");
   const user = userEvent.setup();
   await user.type(screen.getByLabelText("Image prompt"), "A mountain");
   await user.type(screen.getByLabelText("OpenRouter image key"), "key");
@@ -176,7 +176,7 @@ it("previews a generated cloud image before saving", async () => {
 it("uses the keyboard to switch between direct links and retains creative drafts", async () => {
   mock.mockResolvedValue(listing);
   const user = userEvent.setup();
-  showLibrary("images");
+  showLibrary("images&where=cloud");
   const images = screen.getByRole("tab", { name: "Images", selected: true });
   await user.type(screen.getByLabelText("Image prompt"), "Lake at dawn");
   images.focus();
@@ -199,13 +199,55 @@ it("opens cloud chat on web, keeps private fields and errors scoped to the provi
   );
   const user = userEvent.setup();
   showLibrary();
-  expect(screen.getByRole("tab", { name: "Cloud chat", selected: true })).toBeVisible();
+  expect(screen.getByRole("tab", { name: "Chat", selected: true })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Cloud", pressed: true })).toBeVisible();
   await user.type(screen.getByLabelText(/Provider key/), "example");
   await user.click(screen.getByRole("button", { name: "Test & use cloud model" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("401");
   await user.click(screen.getByRole("tab", { name: "Voice" }));
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(screen.getByLabelText("Groq API key")).toHaveValue("");
+});
+
+it("keeps keys out of Local and downloads out of Cloud, for every kind of model", async () => {
+  mock.mockImplementation(async (cmd) => (cmd === "local_media" ? { ram: 8, free: 90000, models: [] } : listing));
+  const user = userEvent.setup();
+  showLibrary("local");
+  const keys = () => screen.queryAllByLabelText(/key/i).filter((el) => el.closest("[hidden]") === null);
+  for (const kind of ["Chat", "Images", "Video", "Voice"]) {
+    await user.click(screen.getByRole("tab", { name: kind }));
+    await user.click(screen.getByRole("button", { name: "Local" }));
+    expect(keys(), kind).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "Cloud" }));
+    expect(keys().length, kind).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /^Download/ }), kind).not.toBeInTheDocument();
+  }
+});
+
+it("downloads a local image model, offers Use, then makes a picture right there", async () => {
+  let installed = false;
+  mock.mockImplementation(async (cmd, args) => {
+    if (cmd !== "local_media") return listing;
+    if (args?.op === "list")
+      return {
+        ram: 8,
+        free: 90000,
+        models: [{ id: "sdxs-512", kind: "image", mb: 883, left: installed ? 0 : 933, installed }],
+      };
+    if (args?.op === "pull") installed = true;
+    return args?.op === "generate" ? { mime: "image/png", data: "iVBORw0KGgo=" } : null;
+  });
+  const user = userEvent.setup();
+  showLibrary("images&where=local");
+  await user.click(await screen.findByRole("button", { name: "Download SDXS" }));
+  await user.click(await screen.findByRole("button", { name: "Use SDXS" }));
+  await user.type(screen.getByLabelText("What should it show?"), "A red fox");
+  await user.click(screen.getByRole("button", { name: "Create image" }));
+  expect(await screen.findByAltText("A red fox")).toBeVisible();
+  expect(mock).toHaveBeenCalledWith(
+    "local_media",
+    expect.objectContaining({ op: "generate", model: "sdxs-512", prompt: "A red fox" }),
+  );
 });
 
 it("explains a resumed video job without resubmitting it", () => {

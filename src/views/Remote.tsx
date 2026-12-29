@@ -68,7 +68,7 @@ export function RemoteView() {
           )
         }
       />
-      <PageBody className="max-w-3xl space-y-5">
+      <PageBody className="space-y-5">
         {approvals.length > 0 && (
           <Card className="border-warn/30">
             <CardHeader
@@ -102,56 +102,58 @@ export function RemoteView() {
           </Card>
         )}
 
-        <div className="space-y-5">
-          {connections.length === 0 ? (
-            !hosts.length ? (
-              <Card>
-                <EmptyState
-                  icon="phone"
-                  title="Start with an assistant"
-                  body="Create an assistant, then connect it to your phone."
-                  action={<CreateAssistant />}
-                />
-              </Card>
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="min-w-0 space-y-5">
+            {connections.length === 0 ? (
+              !hosts.length ? (
+                <Card>
+                  <EmptyState
+                    icon="phone"
+                    title="Start with an assistant"
+                    body="Create an assistant, then connect it to your phone."
+                    action={<CreateAssistant />}
+                  />
+                </Card>
+              ) : (
+                <section>
+                  <h2 className="mb-3 text-sm font-semibold">Connect your first bot</h2>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {PROVIDERS.map((kind) => (
+                      <button
+                        key={kind}
+                        aria-label={`Connect ${PROVIDER[kind].name}`}
+                        onClick={() => setConnectOpen(kind)}
+                        className="card group flex flex-col items-start gap-3 p-5 text-left transition-colors hover:border-brand/60 hover:bg-surface-2"
+                      >
+                        <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand/10 text-brand">
+                          <Icon name={PROVIDER[kind].icon} size={21} />
+                        </span>
+                        <span className="font-semibold">{PROVIDER[kind].name}</span>
+                        <span className="flex-1 text-[13px] leading-relaxed text-ink-2">
+                          {kind === "telegram"
+                            ? "Start a private chat with your bot. You’ll need a token from @BotFather."
+                            : "Use a channel in your server. Have your bot token and channel ID ready."}
+                        </span>
+                        <span className="mt-1 flex items-center gap-1.5 text-[13px] font-medium text-brand">
+                          Connect {PROVIDER[kind].name}
+                          <Icon name="arrowRight" size={15} />
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-ink-3">
+                    <Icon name="shield" size={15} className="mt-0.5 shrink-0" />
+                    Only paired accounts can use your bot. You decide whether to allow remote control.
+                  </p>
+                </section>
+              )
             ) : (
-              <section>
-                <h2 className="mb-3 text-sm font-semibold">Connect your first bot</h2>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {PROVIDERS.map((kind) => (
-                    <button
-                      key={kind}
-                      aria-label={`Connect ${PROVIDER[kind].name}`}
-                      onClick={() => setConnectOpen(kind)}
-                      className="card group flex flex-col items-start gap-3 p-5 text-left transition-colors hover:border-brand/60 hover:bg-surface-2"
-                    >
-                      <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand/10 text-brand">
-                        <Icon name={PROVIDER[kind].icon} size={21} />
-                      </span>
-                      <span className="font-semibold">{PROVIDER[kind].name}</span>
-                      <span className="flex-1 text-[13px] leading-relaxed text-ink-2">
-                        {kind === "telegram"
-                          ? "Start a private chat with your bot. You’ll need a token from @BotFather."
-                          : "Use a channel in your server. Have your bot token and channel ID ready."}
-                      </span>
-                      <span className="mt-1 flex items-center gap-1.5 text-[13px] font-medium text-brand">
-                        Connect {PROVIDER[kind].name}
-                        <Icon name="arrowRight" size={15} />
-                      </span>
-                    </button>
-                  ))}
-                </div>
-                <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-ink-3">
-                  <Icon name="shield" size={15} className="mt-0.5 shrink-0" />
-                  Only paired accounts can use your bot. You decide whether to allow remote control.
-                </p>
-              </section>
-            )
-          ) : (
-            <>
-              <BotSection title="Teams" hint="One connection for the whole team." bots={packBots} />
-              <BotSection title="Assistants" hint="One connection for each assistant." bots={agentBots} />
-            </>
-          )}
+              <>
+                <BotSection title="Teams" hint="One connection for the whole team." bots={packBots} />
+                <BotSection title="Assistants" hint="One connection for each assistant." bots={agentBots} />
+              </>
+            )}
+          </div>
           <div className="card divide-y divide-border">
             <details className="group">
               <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-4 text-sm font-medium">

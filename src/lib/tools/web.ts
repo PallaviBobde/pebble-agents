@@ -5,6 +5,14 @@ import { redact } from "@/lib/platform/log";
 import { RESPONSE_LIMIT } from "./shared";
 import type { ClientTool } from "./types";
 
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "a website";
+  }
+};
+
 export const httpTool: ClientTool = {
   def: {
     name: "http_request",
@@ -46,6 +54,7 @@ export const httpTool: ClientTool = {
         title: `Allow ${method} request?`,
         body: [`${method} ${url}`, ...sends].join("\n\n"),
         confirmLabel: "Send",
+        phone: { wants: `send information to ${hostOf(url)}`, risky: true },
       },
     });
     return `HTTP ${r.status}\n${r.body.slice(0, RESPONSE_LIMIT)}`;

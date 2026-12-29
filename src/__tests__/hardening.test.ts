@@ -99,7 +99,7 @@ describe("approval prompts show what is being approved", () => {
     expect(typedAnswer(channel, "yes")).toBe(true);
     await vi.waitFor(() => {
       const texts = invoke.mock.calls.filter(([c]) => c === "discord_send_bot").map(([, a]) => a.text);
-      expect(texts.some((t: string) => /^To answer "Run it\?", send approve [\w-]{8}/.test(t))).toBe(true);
+      expect(texts.some((t: string) => /^Your assistant wants to run it\.\n\nReply “yes \d+”/.test(t))).toBe(true);
     });
     stop.abort();
     expect(await answer).toBe("denied");

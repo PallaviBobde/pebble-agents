@@ -1,13 +1,17 @@
 /** Turning an owner's message into a conversation turn, one task per chat. */
+import type { ErrorKind } from "@/types/domain";
 import type { ChannelRef } from "@/lib/security/approval";
 import { invoke } from "@/lib/platform";
-import { errorMessage } from "@/lib/shared/runError";
+import { logger } from "@/lib/platform/log";
+import { classifyError, errorMessage, recoveryMessage } from "@/lib/shared/runError";
+import { forPhone, wantsCode } from "@/lib/shared/phoneText";
 import { runConversationTurn } from "@/lib/engine/conversationTurn";
 import { pickAgent, runPackTurn } from "@/lib/engine/packTurn";
 import { isRestricted } from "@/lib/security/agentPermissions";
 import { useConversations } from "@/stores/conversations";
 import { useGaps } from "@/stores/gaps";
 import { useSettings } from "@/stores/settings";
+import { transcribe } from "@/lib/models/localVoice";
 import { hasPendingFor, remoteApprove } from "./approvals";
 import { chatKeyOf, hostChannels, isPack, quiet, rt, sendText, type Host, type InboundMessage } from "./send";
 import { channelKey } from "@/stores/channelRuntime";
@@ -15,6 +19,12 @@ import { channelKey } from "@/stores/channelRuntime";
 /** "typing…" expires after ~5s on both providers; refresh just before. */
 const TYPING_REFRESH_MS = 4500;
 const LOG_PREVIEW_CHARS = 140;
+
+/** Where the shared wording assumes the reader is at the Mac. */
+const PROBLEMS: Partial<Record<ErrorKind, string>> = {
+  auth: "I can’t reach my AI account. Open Forge on your Mac and reconnect it.",
+  other: "Something went wrong and I couldn’t finish. Try again, or open Forge on your Mac to see what happened.",
+};
 
 const controllers = new Map<string, AbortController>();
 const queues = new Map<string, Promise<void>>();
@@ -64,6 +74,10 @@ async function runForChat(host: Host, ref: ChannelRef, msg: InboundMessage): Pro
     rt().log(ref.key, "system", `Ignored a message: ${host.name} is paused`);
     return;
   }
+  if (isPack(host) && !host.agents.length) {
+    quiet(sendText(ref, `${host.name} has no agents yet. Add one in Forge on your Mac.`));
+    return;
+  }
   const controller = new AbortController();
   controllers.set(chatKey, controller);
   rt().setBusy(chatKey, true);
@@ -75,9 +89,10 @@ async function runForChat(host: Host, ref: ChannelRef, msg: InboundMessage): Pro
   try {
     const voice = msg.files.find((f) => f.voice);
     if (voice) {
-      const voiceKey = useSettings.getState().voiceKey;
+      const { voiceKey, localMedia } = useSettings.getState();
+      const localVoice = localMedia?.voice;
       if (
-        !voiceKey ||
+        (!voiceKey && !localVoice) ||
         !ref.remote ||
         msg.files.length !== 1 ||
         msg.text.trim() ||
@@ -85,17 +100,20 @@ async function runForChat(host: Host, ref: ChannelRef, msg: InboundMessage): Pro
       ) {
         await sendText(
           ref,
-          "Send one voice note without a caption. Enable Voice in Settings → Models and remote control for an unrestricted bot first.",
+          "I can’t listen to that yet. Send one voice note on its own, and make sure voice is set up in Forge under Models and Remote control is on for this bot.",
         );
         return;
       }
-      const transcript = await invoke<string>("channel_fetch_file", {
+      const fetched = await invoke<string>("channel_fetch_file", {
         kind: ref.kind,
         token: ref.token,
         fileRef: voice.file_ref,
         name: voice.name,
-        voiceKey,
+        ...(localVoice ? { voiceLocal: true } : { voiceKey }),
       });
+      const transcript = localVoice
+        ? await transcribe(localVoice, Uint8Array.from(atob(fetched), (c) => c.charCodeAt(0)).buffer)
+        : fetched;
       controller.signal.throwIfAborted();
       if (!stillPaired(host, ref)) return;
       const decision = await remoteApprove({
@@ -103,7 +121,8 @@ async function runForChat(host: Host, ref: ChannelRef, msg: InboundMessage): Pro
         signal: controller.signal,
         fresh: true,
         title: "Run this voice request?",
-        body: JSON.stringify(transcript),
+        body: transcript,
+        phone: { wants: `do what you said: “${transcript.trim()}”` },
       });
       if (decision !== "ok" || !stillPaired(host, ref) || controller.signal.aborted) return;
       msg = { ...msg, text: transcript, files: [] };
@@ -132,13 +151,13 @@ async function runForChat(host: Host, ref: ChannelRef, msg: InboundMessage): Pro
     const result = isPack(host)
       ? await runPackTurn(host, conversationId, prompt, opts)
       : await runConversationTurn(host, conversationId, prompt, opts);
-    const reply = result.text || "Done.";
+    const reply = (wantsCode(msg.text) ? result.text : forPhone(result.text)) || "Done.";
     await sendText(ref, reply);
     rt().log(ref.key, "out", reply.slice(0, LOG_PREVIEW_CHARS));
   } catch (err) {
-    const text = err instanceof Error && err.name === "AbortError" ? "Stopped." : `⚠️ ${errorMessage(err)}`;
-    quiet(sendText(ref, text));
-    rt().log(ref.key, "system", text.slice(0, LOG_PREVIEW_CHARS));
+    const kind = classifyError(err);
+    quiet(sendText(ref, kind === "cancelled" ? "Stopped." : `⚠️ ${PROBLEMS[kind] ?? recoveryMessage(kind)}`));
+    rt().log(ref.key, "system", errorMessage(err).slice(0, LOG_PREVIEW_CHARS));
   } finally {
     clearInterval(typingTimer);
     controllers.delete(chatKey);
@@ -173,8 +192,8 @@ export function enqueue(host: Host, ref: ChannelRef, msg: InboundMessage): void 
       sendText(
         ref,
         hasPendingFor(chatKey)
-          ? "An approval is waiting above — answer it first. Your new message is queued (/stop cancels the current task)."
-          : "Queued — I'll start on this when the current task finishes. /stop cancels it.",
+          ? "I’m waiting for your answer to the question above. I’ll get to this message after that. Send /stop to cancel instead."
+          : "Got it. I’ll start on this as soon as I finish what I’m doing. Send /stop to cancel that.",
       ),
     );
   }
@@ -192,8 +211,11 @@ export function enqueue(host: Host, ref: ChannelRef, msg: InboundMessage): void 
     );
     if (channel) return runForChat(current, { ...ref, remote: !!channel.remoteControl }, msg);
   });
-  queues.set(chatKey, next);
-  void next.finally(() => {
-    if (queues.get(chatKey) === next) queues.delete(chatKey);
-  });
+  // Settled either way: one message that failed must not drop the ones behind it.
+  const settled = next
+    .catch((error) => logger("channels").error("message failed", { error }))
+    .finally(() => {
+      if (queues.get(chatKey) === settled) queues.delete(chatKey);
+    });
+  queues.set(chatKey, settled);
 }

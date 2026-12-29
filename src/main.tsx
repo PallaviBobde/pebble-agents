@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { App } from "@/App";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { ErrorNotice } from "@/components/ErrorNotice";
 import { DialogProvider } from "@/components/Confirm";
 // Bundled, not fetched: the desktop app works offline and calls no font CDN.
 import "@fontsource/ibm-plex-sans/400.css";
@@ -11,7 +12,7 @@ import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "./styles/globals.css";
 import { foldBrainsIntoAgents } from "@/lib/packs/foldBrains";
-import { installGlobalErrorHandlers } from "@/lib/platform/log";
+import { installGlobalErrorHandlers, logger } from "@/lib/platform/log";
 
 import { maintainLibrary } from "@/lib/models/library";
 installGlobalErrorHandlers();
@@ -20,7 +21,12 @@ cleanModels();
 window.setInterval(cleanModels, 86400000);
 
 // Stores hydrate synchronously from localStorage, so this sees the saved data.
-foldBrainsIntoAgents();
+// A failed upgrade step must not stop the window from opening; it runs again next launch.
+try {
+  foldBrainsIntoAgents();
+} catch (error) {
+  logger("app").error("upgrade step failed", { error });
+}
 
 function mount() {
   ReactDOM.createRoot(document.getElementById("root")!).render(
@@ -28,6 +34,7 @@ function mount() {
       <ErrorBoundary title="Forge hit an unexpected error" fatal>
         <DialogProvider>
           <App />
+          <ErrorNotice />
         </DialogProvider>
       </ErrorBoundary>
     </React.StrictMode>,

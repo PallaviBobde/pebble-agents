@@ -3,7 +3,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { DialogProvider } from "@/components/Confirm";
-import { SchedulesView } from "@/views/Schedules";
+import { RoutineList } from "@/components/RoutineList";
 import { useRoutines } from "@/stores/routines";
 import { resetStores } from "@/test/reset";
 
@@ -27,7 +27,7 @@ describe("destructive actions ask first", () => {
     render(
       <MemoryRouter>
         <DialogProvider>
-          <SchedulesView />
+          <RoutineList routines={useRoutines.getState().routines} />
         </DialogProvider>
       </MemoryRouter>,
     );

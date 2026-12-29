@@ -2,6 +2,7 @@
 import { isDesktop } from "@/lib/platform";
 import { errorMessage } from "@/lib/shared/runError";
 import { readPiece } from "@/lib/history/record";
+import { looking } from "@/lib/security/importance";
 import { ask, refusal, str } from "./shared";
 import type { ClientTool } from "./types";
 
@@ -33,7 +34,7 @@ export const readFileTool: ClientTool = {
     const path = await localPath(input.path);
     if (!path) return "Error: no path given.";
 
-    const ok = await ask(ctx, "Read a file on your computer?", path);
+    const ok = await ask(ctx, "Read a file on your computer?", path, looking("read", path));
     if (ok !== "ok") return refusal(ok, "read");
 
     try {
@@ -68,7 +69,7 @@ export const listFilesTool: ClientTool = {
     const path = await localPath(input.path);
     if (!path) return "Error: no path given.";
 
-    const ok = await ask(ctx, "List a folder on your computer?", path);
+    const ok = await ask(ctx, "List a folder on your computer?", path, looking("look inside", path));
     if (ok !== "ok") return refusal(ok, "listing");
 
     try {
@@ -165,6 +166,7 @@ export const searchFilesTool: ClientTool = {
       ctx,
       "Search file names in this folder and its subfolders?",
       root + "\nSearch for " + query,
+      looking(`search for “${query}” in`, root),
     );
     if (decision !== "ok") return refusal(decision, "file search");
     const { readDir } = await import("@tauri-apps/plugin-fs");

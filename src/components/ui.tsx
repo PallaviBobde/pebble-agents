@@ -290,6 +290,37 @@ export function Modal({
 }
 
 /* ------------------------------ Tab bar -------------------------------- */
+/** A small either/or switch, for the one choice that changes everything below it. */
+export function Pills<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: readonly { id: T; label: string; icon?: string; count?: number }[];
+  value: T;
+  onChange: (id: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex rounded-full bg-surface-2 p-1">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          aria-pressed={value === o.id}
+          onClick={() => onChange(o.id)}
+          className="flex h-8 items-center gap-2 rounded-full px-3.5 text-[13px] font-medium text-ink-2 transition-colors hover:text-ink aria-pressed:bg-ink aria-pressed:text-bg"
+        >
+          {o.icon && <Icon name={o.icon} size={15} />}
+          {o.label}
+          {o.count !== undefined && <span className="text-xs tabular-nums opacity-70">{o.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Tabs<T extends string>({
   tabs,
   value,
@@ -334,6 +365,25 @@ export function Tabs<T extends string>({
           {value === t.id && <span className="absolute inset-x-2 -bottom-px h-0.5 bg-brand" />}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** A download or other work with a known end. */
+export function Progress({ percent, label }: { percent: number; label: string }) {
+  return (
+    <div className="mt-3 flex items-center gap-3">
+      <div
+        role="progressbar"
+        aria-label="Download"
+        aria-valuenow={percent}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-3"
+      >
+        <div className="h-full bg-brand transition-[width] duration-300" style={{ width: `${percent}%` }} />
+      </div>
+      <span className="shrink-0 text-xs tabular-nums text-ink-3">{label}</span>
     </div>
   );
 }

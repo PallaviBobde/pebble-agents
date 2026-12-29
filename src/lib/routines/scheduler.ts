@@ -13,6 +13,7 @@ import type { Agent } from "@/types/domain";
 import { useRoutines } from "@/stores/routines";
 import { useGaps } from "@/stores/gaps";
 import { logger } from "@/lib/platform/log";
+import { forPhone } from "@/lib/shared/phoneText";
 import { classifyError } from "@/lib/shared/runError";
 
 const webhookOf = (channels: Agent["channels"] = []) => channels.find((c) => c.kind === "discord")?.config?.webhook;
@@ -61,8 +62,8 @@ async function fireRoutine(routineId: string, manual = false): Promise<void> {
       () => runAgentHeadless(agent, r.prompt || `Run routine: ${r.name}`, { channel: owner }),
       { summary: (res) => `⏰ ${r.name}: ${res.text.slice(0, 60)}` },
     );
-    await deliverToDiscord(agent, `⏰ ${r.name}\n\n${result.text}`);
-    if (owner) await sendText(owner, `⏰ ${r.name}\n\n${result.text || "Done."}`).catch(() => {});
+    await deliverToDiscord(agent, `⏰ ${r.name}\n\n${forPhone(result.text)}`);
+    if (owner) await sendText(owner, `⏰ ${r.name}\n\n${forPhone(result.text) || "Done."}`).catch(() => {});
   } catch (error) {
     store.update(r.id, { lastFailure: classifyError(error) });
   } finally {

@@ -90,6 +90,6 @@ export const scheduleTool: ClientTool = {
       enabled: true,
       nextRunAt: nextRun(cron),
     });
-    return `Saved in Schedules: ${name}. ${when}.`;
+    return `Saved in this pack's Schedules: ${name}. ${when}.`;
   },
 };

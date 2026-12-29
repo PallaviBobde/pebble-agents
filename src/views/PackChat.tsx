@@ -1,11 +1,16 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ChatPanel } from "@/components/ChatPanel";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { BotFace, BotStack } from "@/components/BotFace";
+import { presenceOf } from "@/lib/ui/presence";
+import { usePresence } from "@/stores/presence";
 import { useGaps } from "@/stores/gaps";
 import { Button, EmptyState } from "@/components/ui";
 import { BackButton, PageBody } from "@/components/Page";
 import { Icon } from "@/components/Icon";
 import { Chat } from "./agent/Chat";
+
+const WIDE = "(min-width: 1280px)";
 
 /** Talking to a whole pack: its agents answer and hand work to each other. */
 export function PackChatView() {
@@ -14,7 +19,11 @@ export function PackChatView() {
   const [params] = useSearchParams();
   const gap = useGaps((s) => s.findGap(id));
   const requestedChat = params.get("chat");
-  const viewKey = `${id}:${requestedChat ?? ""}`;
+  const { state } = useLocation();
+  const viewKey = `${id}:${requestedChat ?? ""}:${state?.pick ?? ""}`;
+  const live = usePresence();
+  /** Undefined until chosen: shown only when the window is wide. */
+  const [team, setTeam] = useState<boolean>();
   const [selected, setSelected] = useState<{ viewKey: string; id: string }>();
 
   if (!gap) {
@@ -32,48 +41,66 @@ export function PackChatView() {
   const conversationId = selected?.viewKey === viewKey ? selected.id : requestedChat;
   const groupPath = `/agents/pack/${gap.id}${conversationId ? `?chat=${encodeURIComponent(conversationId)}` : ""}`;
   return (
-    <div className="flex h-screen flex-col">
-      <div className="border-b border-border bg-bg/85 px-6 backdrop-blur" data-tauri-drag-region>
-        <div className="flex min-h-[80px] items-center gap-3 py-3">
-          <BackButton fallback="/agents" label="Chats" />
-          <span className="hidden sm:inline-flex">
-            <BotStack agents={gap.agents} size={36} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-base font-semibold tracking-tight">{gap.name}</h1>
-            <p className="text-xs text-ink-3">
-              Group chat · {gap.agents.length} {gap.agents.length === 1 ? "teammate" : "teammates"}
-            </p>
-          </div>
-          <Link to={`/gaps/${gap.id}`} className="btn-ghost shrink-0 gap-2 px-2 sm:px-4" aria-label="Customize group">
-            <Icon name="settings" size={14} className="text-ink-3" />
-            <span className="hidden sm:inline">Customize</span>
+    <div className="relative flex h-full">
+      <div className="min-w-0 flex-1">
+        <Chat
+          key={viewKey}
+          gap={gap}
+          initialConversationId={requestedChat ?? undefined}
+          onConversationChange={(id) => setSelected({ viewKey, id })}
+          heading={
+            <>
+              <BackButton fallback="/agents" label="Chats" className="md:hidden" />
+              <BotStack agents={gap.agents} size={28} />
+              <div className="min-w-0 flex-1">
+                <h1 className="truncate text-sm font-semibold leading-tight">{gap.name}</h1>
+                <p className="truncate text-xs text-ink-3">
+                  Group chat · {gap.agents.length} {gap.agents.length === 1 ? "teammate" : "teammates"}
+                </p>
+              </div>
+            </>
+          }
+          actions={
+            <button
+              className="btn-icon"
+              aria-label="Teammates"
+              title="Teammates"
+              onClick={() => setTeam(!(team ?? window.matchMedia?.(WIDE).matches))}
+            >
+              <Icon name="agents" size={17} />
+            </button>
+          }
+        />
+      </div>
+      <ChatPanel
+        title="Teammates"
+        open={team}
+        footer={
+          <Link to={`/gaps/${gap.id}`} className="btn-outline w-full">
+            <Icon name="settings" size={15} /> Manage pack
           </Link>
-        </div>
-        <nav aria-label="Chat with one teammate" className="flex items-center gap-2 overflow-x-auto pb-3">
-          <span className="shrink-0 pr-1 text-xs text-ink-3">Chat one-on-one</span>
+        }
+      >
+        <nav aria-label="Chat with one teammate" className="px-2">
           {gap.agents.map((agent) => (
             <Link
               key={agent.id}
               to={`/agents/${agent.id}`}
               state={{ fromGroup: groupPath }}
               aria-label={`Chat with ${agent.name} one-on-one`}
-              className="flex shrink-0 items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-sm hover:bg-surface-2"
+              className="flex items-center gap-3 rounded-xl px-3 py-2 transition-colors hover:bg-surface-2/60"
             >
-              <BotFace name={agent.name} size={22} />
-              {agent.name}
+              <BotFace name={agent.name} size={34} mood={presenceOf(agent, live).mood} />
+              <span className="min-w-0">
+                <span className="block truncate text-[13px] font-medium">{agent.name}</span>
+                <span className="block truncate text-xs text-ink-3" title={agent.role}>
+                  {agent.role}
+                </span>
+              </span>
             </Link>
           ))}
         </nav>
-      </div>
-      <div className="min-h-0 flex-1 overflow-hidden">
-        <Chat
-          key={viewKey}
-          gap={gap}
-          initialConversationId={requestedChat ?? undefined}
-          onConversationChange={(id) => setSelected({ viewKey, id })}
-        />
-      </div>
+      </ChatPanel>
     </div>
   );
 }

@@ -20,7 +20,7 @@ interface RunStore {
       routineOutput?: string;
     },
   ) => void;
-  clear: () => void;
+  clearPack: (gapId: string) => void;
 }
 
 export const useRuns = create<RunStore>()(
@@ -45,7 +45,7 @@ export const useRuns = create<RunStore>()(
         set((s) => ({
           runs: s.runs.map((r) => (r.id === id ? { ...r, ...patch, endedAt: Date.now() } : r)),
         })),
-      clear: () => set({ runs: [] }),
+      clearPack: (gapId) => set((s) => ({ runs: s.runs.filter((r) => r.gapId !== gapId) })),
     }),
     {
       name: "forge.runs",

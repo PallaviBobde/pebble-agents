@@ -1,3 +1,5 @@
+import { taint } from "@/lib/security/approval";
+import { readsOwnFiles } from "@/lib/security/importance";
 import { addTools, buildCliBridgeTools, cliResultIsUntrusted } from "@/lib/tools";
 import { buildMcpConfig } from "@/lib/cli/mcp";
 import { streamClaudeCode } from "@/lib/cli/claudeCode";
@@ -39,6 +41,7 @@ export async function runCli(
   addTools(defs, executors, extra);
   const webSearch = codex && agent.skills.some((s) => s.enabled && s.kind === "web_search");
   const resume = codex ? "" : (opts.resumeSessionId ?? "");
+  const inputs = new Map<string, unknown>();
   const result = await streamClaudeCode(
     {
       model: codex ? "" : agent.model,
@@ -67,7 +70,9 @@ export async function runCli(
       signal: opts.signal,
       onText: opts.onText,
       onTool: (ev) => {
-        if (ev.status !== "running" && cliResultIsUntrusted(ev.name, ev.output)) ctx.turn.untrusted = true;
+        if (ev.input) inputs.set(ev.id, ev.input);
+        if (ev.status !== "running" && cliResultIsUntrusted(ev.name, ev.output))
+          taint(ctx.turn, readsOwnFiles(ev.name, inputs.get(ev.id)));
         opts.onTool?.(ev);
       },
     },

@@ -1,6 +1,7 @@
 import { invoke } from "@/lib/platform";
 import { useGaps } from "@/stores/gaps";
 import { whileWaiting } from "@/stores/presence";
+import type { PhoneSummary } from "./importance";
 
 /**
  * The approval gate every machine-changing agent action passes through.
@@ -44,6 +45,14 @@ export interface TurnState {
    * window.
    */
   untrusted: boolean;
+  /** Everything read so far came from the owner's own files, not from outside. */
+  ownFilesOnly?: boolean;
+}
+
+/** Record that a turn read content. Anything not known to be the owner's own files counts as outside. */
+export function taint(turn: TurnState, ownFiles = false): void {
+  turn.ownFilesOnly = ownFiles && (!turn.untrusted || !!turn.ownFilesOnly);
+  turn.untrusted = true;
 }
 
 export function newTurn(): TurnState {
@@ -62,6 +71,8 @@ export interface ApprovalRequest {
   allowPairedChat?: boolean;
   confirmLabel?: string;
   signal?: AbortSignal;
+  /** How the action reads, and how much it matters, when a phone is asked. */
+  phone?: PhoneSummary;
 }
 
 /** Long text inside a prompt: its head, and how much of it is not shown. */
@@ -169,7 +180,7 @@ async function requestDecision(req: ApprovalRequest): Promise<ApprovalResult> {
     // No silent fallback to a desktop dialog when a phone is waiting.
     await phone?.tell(
       channel,
-      "Action blocked. Turn on Remote control for this bot in Forge → Remote to approve computer actions in this chat.",
+      "I can’t do that from here yet. On your Mac, open Forge, go to Phone access and turn on Remote control for this bot.",
     );
     return "denied";
   }

@@ -4,6 +4,10 @@ import { PageBody, PageHeader } from "@/components/Page";
 import { Avatar, Button, Card, EmptyState, Field, Modal } from "@/components/ui";
 import { BotFace, BotStack } from "@/components/BotFace";
 import { Icon } from "@/components/Icon";
+import { RoutineList } from "@/components/RoutineList";
+import { packAlerts } from "@/lib/ui/packAlerts";
+import { useMemory } from "@/stores/memory";
+import { useRoutines } from "@/stores/routines";
 import { useGaps } from "@/stores/gaps";
 import type { Gap } from "@/types/domain";
 import { parseGapFile, decodeShareCode } from "@/lib/packs/gapfile";
@@ -14,6 +18,10 @@ import { errorMessage } from "@/lib/shared/runError";
 export function GapsView() {
   const { notify } = useDialog();
   const gaps = useGaps((s) => s.gaps);
+  const routines = useRoutines((s) => s.routines);
+  const notes = useMemory((s) => s.notes);
+  // Their assistant was removed, so no pack would show them.
+  const lost = routines.filter((r) => !gaps.some((g) => g.agents.some((a) => a.id === r.agentId)));
   const importGap = useGaps((s) => s.importGap);
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -60,8 +68,8 @@ export function GapsView() {
   return (
     <div>
       <PageHeader
-        title="Manage packs"
-        subtitle="Manage your assistants, teams, and shared resources."
+        title="My packs"
+        subtitle="Each pack has its own agents, knowledge, schedules and activity."
         actions={
           <>
             <Button icon="upload" onClick={() => setMode("import")}>
@@ -88,42 +96,65 @@ export function GapsView() {
             />
           </Card>
         ) : (
-          <div className="pack-grid grid gap-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-3">
             {gaps.map((gap) => (
-              <article key={gap.id} className="card flex min-w-0 flex-col p-4 sm:p-5">
-                <div className="portrait-stage mb-4 flex min-h-[72px] items-center justify-center rounded-xl px-2 py-3">
+              <article key={gap.id} className="card flex min-w-0 flex-col p-4">
+                <div className="flex items-center gap-3">
                   {gap.agents.length > 1 ? (
-                    <BotStack agents={gap.agents} size={38} />
+                    <BotStack agents={gap.agents} size={30} max={3} />
                   ) : gap.agents[0] ? (
-                    <BotFace name={gap.agents[0].name} size={46} />
+                    <BotFace name={gap.agents[0].name} size={36} />
                   ) : (
-                    <Avatar name={gap.name} size={40} />
+                    <Avatar name={gap.name} size={36} />
                   )}
+                  <div className="min-w-0">
+                    <h2 className="truncate text-sm font-semibold" title={gap.name}>
+                      {gap.name}
+                    </h2>
+                    <p className="truncate text-xs text-ink-3">
+                      {gap.agents.length > 1
+                        ? `Group chat · ${gap.agents.length} teammates`
+                        : (gap.agents[0]?.name ?? "No assistants yet")}
+                    </p>
+                  </div>
                 </div>
-                <h2 className="break-words text-base font-semibold">{gap.name}</h2>
-                <p className="mt-1 text-xs text-ink-3">
-                  {gap.agents.length > 1
-                    ? `Group chat · ${gap.agents.length} teammates`
-                    : (gap.agents[0]?.name ?? "No assistants yet")}
-                </p>
                 {gap.description && (
-                  <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ink-2" title={gap.description}>
+                  <p className="mt-3 line-clamp-2 text-[13px] leading-relaxed text-ink-2" title={gap.description}>
                     {gap.description}
                   </p>
                 )}
-                <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
-                  <Link to={`/gaps/${gap.id}`} className="btn-outline" aria-label={`Manage ${gap.name}`}>
-                    <Icon name="settings" size={15} /> Manage
+                {packAlerts(gap, routines, notes).map((alert) => (
+                  <Link
+                    key={alert.section}
+                    to={`/gaps/${gap.id}?section=${alert.section}`}
+                    className="mt-3 flex items-center gap-2 rounded-lg bg-warn/10 px-3 py-2 text-xs font-medium text-warn hover:bg-warn/15"
+                  >
+                    <Icon name={alert.section === "schedules" ? "clock" : "memory"} size={14} />
+                    <span className="flex-1">{alert.label}</span>
+                    <Icon name="chevron" size={12} />
                   </Link>
+                ))}
+                <div className="mt-auto flex gap-2 pt-4">
                   {gap.agents.length > 0 && (
-                    <Link to={chatPath(gap)} className="btn-ghost text-brand" aria-label={`Chat with ${gap.name}`}>
+                    <Link to={chatPath(gap)} className="btn-outline flex-1" aria-label={`Chat with ${gap.name}`}>
                       <Icon name="message" size={15} /> Chat
                     </Link>
                   )}
+                  <Link to={`/gaps/${gap.id}`} className="btn-ghost flex-1" aria-label={`Manage ${gap.name}`}>
+                    <Icon name="settings" size={15} /> Manage
+                  </Link>
                 </div>
               </article>
             ))}
           </div>
+        )}
+        {lost.length > 0 && (
+          <section aria-labelledby="lost-schedules" className="mt-8">
+            <h2 id="lost-schedules" className="mb-2 text-sm font-semibold">
+              Schedules without an assistant
+            </h2>
+            <RoutineList routines={lost} />
+          </section>
         )}
       </PageBody>
       {mode === "import" && (

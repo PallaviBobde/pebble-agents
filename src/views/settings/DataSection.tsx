@@ -2,7 +2,7 @@ import { useState, type ChangeEvent } from "react";
 import { Button, Card, CardHeader } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { useDialog } from "@/hooks/useDialog";
-import { collectBackup, applyBackup, BACKUP_MAGIC } from "@/lib/packs/backup";
+import { applyBackup, BACKUP_MAGIC, saveBackup } from "@/lib/packs/backup";
 import { saveTextFile } from "@/lib/platform/saveFile";
 import { errorMessage } from "@/lib/shared/runError";
 import { exportLogs } from "@/lib/platform/log";
@@ -43,10 +43,8 @@ export function DataSection() {
   };
 
   const exportBackup = async () => {
-    const payload = JSON.stringify({ magic: BACKUP_MAGIC, exportedAt: Date.now(), data: collectBackup() }, null, 2);
-    const name = `forge-backup-${new Date().toISOString().slice(0, 10)}.json`;
     try {
-      const { saved, path } = await saveTextFile(name, payload, { name: "Forge backup", extensions: ["json"] });
+      const { saved, path } = await saveBackup();
       if (saved) setNotice(path ? `Backup saved to ${path}` : "Backup saved.");
     } catch (e) {
       setNotice(`Backup failed: ${errorMessage(e)}`);
@@ -85,38 +83,41 @@ export function DataSection() {
   };
 
   return (
-    <Card>
-      <CardHeader
-        title="Data & backup"
-        hint="Back up settings, packs and conversations. Connection credentials are excluded. Chats and tool outputs can contain sensitive information."
-      />
-      <DataStats />
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button icon="download" onClick={exportBackup}>
-          Export backup
-        </Button>
-        <label className="btn-outline cursor-pointer">
-          <Icon name="upload" size={15} /> Import
-          <input type="file" accept=".json,.forge" hidden onChange={importBackup} />
-        </label>
-        <Button variant="ghost" icon="download" onClick={saveLogs} title="Diagnostic log, secrets removed">
-          Export logs
-        </Button>
-      </div>
-      {notice && (
-        <p className="mt-3 rounded-md bg-surface-2 px-3 py-2 text-[13px] text-ink-2" role="status">
-          {notice}
-        </p>
-      )}
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-        <span className="text-[13px] text-ink-2">
-          Delete everything Forge has stored on this device. This cannot be undone.
-        </span>
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <Card>
+        <CardHeader
+          title="Data & backup"
+          hint="Back up settings, packs and conversations. Connection credentials are excluded. Chats and tool outputs can contain sensitive information."
+        />
+        <DataStats />
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button icon="download" onClick={exportBackup}>
+            Export backup
+          </Button>
+          <label className="btn-outline cursor-pointer">
+            <Icon name="upload" size={15} /> Import
+            <input type="file" accept=".json,.forge" hidden onChange={importBackup} />
+          </label>
+          <Button variant="ghost" icon="download" onClick={saveLogs} title="Diagnostic log, secrets removed">
+            Export logs
+          </Button>
+        </div>
+        {notice && (
+          <p className="mt-3 rounded-md bg-surface-2 px-3 py-2 text-[13px] text-ink-2" role="status">
+            {notice}
+          </p>
+        )}
+      </Card>
+      <Card>
+        <CardHeader
+          title="Start over"
+          hint="Delete everything Forge has stored on this device. This cannot be undone."
+        />
         <Button variant="danger" icon="trash" onClick={resetAll}>
           Clear All My Data
         </Button>
-      </div>
-    </Card>
+      </Card>
+    </div>
   );
 }
 

@@ -28,13 +28,11 @@ export function AgentsSection({ gap }: { gap: Gap }) {
     </Card>
   ) : (
     <>
-      <Card className="p-0">
-        <ul className="divide-y divide-border">
-          {gap.agents.map((a) => (
-            <AgentRow key={a.id} agent={a} />
-          ))}
-        </ul>
-      </Card>
+      <ul className="grid gap-3 lg:grid-cols-2">
+        {gap.agents.map((a) => (
+          <AgentRow key={a.id} agent={a} />
+        ))}
+      </ul>
       <Button icon="plus" onClick={add}>
         Add agent
       </Button>
@@ -47,21 +45,19 @@ function AgentRow({ agent }: { agent: Agent }) {
   const deleteAgent = useGaps((s) => s.deleteAgent);
   const model = MODELS.find((m) => m.id === agent.model)?.label ?? agent.model;
   return (
-    <li className="flex items-center gap-3 px-4 py-3">
+    <li className="card flex min-w-0 items-center gap-3 p-4">
       <Link to={`/agents/${agent.id}`} className="group flex min-w-0 flex-1 items-center gap-3">
-        <BotFace name={agent.name} size={30} />
+        <BotFace name={agent.name} size={36} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13.5px] font-medium group-hover:text-brand-2">{agent.name}</span>
           <span className="block truncate text-xs text-ink-3">
             {agent.role} · {agent.skills.length} skills · {agent.knowledge.length} docs
           </span>
         </span>
-        <span className="hidden font-mono text-[11px] text-ink-2 sm:block">{model}</span>
-        <span className="inline-flex w-16 items-center justify-end gap-1.5 font-mono text-[11px] text-ink-3">
+        <span className="hidden shrink-0 items-center gap-1.5 text-xs text-ink-3 sm:flex">
           <StatusDot status={agent.status} />
-          {agent.status}
+          {model}
         </span>
-        <Icon name="chevron" size={14} className="text-ink-3" />
       </Link>
       <button
         className="btn-ghost h-7 w-7 shrink-0 px-0 text-ink-3 hover:text-danger"
@@ -70,7 +66,7 @@ function AgentRow({ agent }: { agent: Agent }) {
           if (
             await confirm({
               title: `Remove ${agent.name}?`,
-              body: "The agent, its chats and its documents are deleted.",
+              body: "The agent, its chats, documents and memories are deleted.",
               confirmLabel: "Remove",
             })
           )

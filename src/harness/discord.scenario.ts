@@ -91,7 +91,9 @@ afterAll(() => {
   clearMocks();
 });
 
-it("Codex can find a desktop file from Discord, with one approval for the entire search", async () => {
+const code = () => /“yes (\d+)”/.exec(sent[sent.length - 1])![1];
+
+it("Codex can look for a desktop file from Discord unasked, and asks before deleting", async () => {
   await msg("find the invoice");
   await vi.waitFor(() => expect(match("codex_cli_run")).toHaveLength(1));
   const { runId, bridgeTools } = match("codex_cli_run")[0];
@@ -104,21 +106,22 @@ it("Codex can find a desktop file from Discord, with one approval for the entire
     name: "search_files",
     args: { path: "/fixture/Desktop", query: "invoice" },
   });
-  await vi.waitFor(() => expect(runtime().approvals).toHaveLength(1));
-  const id = runtime().approvals[0].id;
-  expect(sent.join(" ")).toContain("approve " + id);
-  await msg("approve " + id, "bob");
-  expect(match("plugin:fs|read_dir")).toHaveLength(0);
-  await msg("approve " + id);
   await vi.waitFor(() => expect(match("bridge_respond")).toHaveLength(1));
   expect(JSON.stringify(match("bridge_respond")[0])).toContain("/fixture/Desktop/Reports/Invoice.pdf");
   expect(match("plugin:fs|read_dir")).toHaveLength(3);
-  await emit("bridge://call", { call_id: 2, run_id: runId, name: "run_shell", args: { command: "pwd" } });
+  await emit("bridge://call", { call_id: 2, run_id: runId, name: "run_shell", args: { command: "rm old.txt" } });
   await vi.waitFor(() => expect(runtime().approvals).toHaveLength(1));
   expect(match("approval_token")).toHaveLength(0);
-  await msg("approve " + runtime().approvals[0].id);
+  await vi.waitFor(() => expect(sent[sent.length - 1]).toContain("Operator wants to delete something from your Mac"));
+  expect(sent[sent.length - 1]).not.toContain("rm old.txt");
+  const number = code();
+  await msg("details " + number);
+  await vi.waitFor(() => expect(sent[sent.length - 1]).toContain("rm old.txt"));
+  await msg("yes " + number, "bob");
+  expect(match("shell_exec")).toHaveLength(0);
+  await msg("yes " + number);
   await vi.waitFor(() => expect(match("shell_exec")).toHaveLength(1));
-  expect(match("approval_token")[0].action).toMatchObject({ kind: "shell", command: "pwd" });
+  expect(match("approval_token")[0].action).toMatchObject({ kind: "shell", command: "rm old.txt" });
   expect(match("shell_exec")[0].approval).toBe("one-use");
   await emit("cc://event", {
     kind: "done",
@@ -161,9 +164,9 @@ it("recovers a missed prompt and keeps temporary trust with the paired sender", 
   const first = approve(request);
   const id = runtime().approvals[0].id;
   await msg("/pending", "bob");
-  await vi.waitFor(() => expect(sent[sent.length - 1]).toContain("No approval requests"));
+  await vi.waitFor(() => expect(sent[sent.length - 1]).toContain("Nothing is waiting"));
   await msg("/pending");
-  await vi.waitFor(() => expect(sent[sent.length - 1]).toContain("approve " + id));
+  await vi.waitFor(() => expect(sent[sent.length - 1]).toMatch(/list files\nReply “yes \d+”/));
   await msg("trust " + id);
   expect(await first).toBe("ok");
   try {
@@ -186,7 +189,7 @@ it("gives chat-only callers setup instructions instead of waiting at the Mac", a
   expect(await approve({ channel: { ...ref, remote: false }, agentId: agent.id, title: "Run?", body: "pwd" })).toBe(
     "denied",
   );
-  expect(sent[sent.length - 1]).toContain("Turn on Remote control");
+  expect(sent[sent.length - 1]).toContain("turn on Remote control");
   expect(dialog).not.toHaveBeenCalled();
   expect(runtime().approvals).toHaveLength(0);
 });

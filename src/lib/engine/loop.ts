@@ -1,6 +1,6 @@
 import type { ApiContent, ApiMessage, MessageResult, ToolResultBlock, ToolUse } from "@/lib/models/claude";
 import type { ToolOutput } from "@/lib/tools";
-import type { TurnState } from "@/lib/security/approval";
+import { taint, type TurnState } from "@/lib/security/approval";
 import { steerMessage, type SteerQueue } from "./steer";
 
 const PARALLEL_TOOLS = new Set(["ask_teammate"]);
@@ -86,7 +86,7 @@ export async function runLoop(
     container = reply.container ?? container;
     text += reply.text;
     if (reply.content.some((b) => b.type === "web_fetch_tool_result" || b.type === "web_search_tool_result"))
-      turn.untrusted = true;
+      taint(turn);
     if (reply.stopReason === "max_tokens") {
       incomplete = "Stopped at the output token limit before finishing.";
       break;

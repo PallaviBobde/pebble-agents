@@ -4,7 +4,7 @@ import { Button, Field, Modal } from "./ui";
 import { useGaps } from "@/stores/gaps";
 import { useSettings } from "@/stores/settings";
 
-export function CreateAssistant({ label = "Create assistant" }: { label?: string }) {
+export function CreateAssistant({ label = "Create assistant", quiet = false }: { label?: string; quiet?: boolean }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [restricted, setRestricted] = useState(false);
@@ -26,7 +26,7 @@ export function CreateAssistant({ label = "Create assistant" }: { label?: string
   };
   return (
     <>
-      <Button variant="primary" icon="plus" onClick={() => setOpen(true)}>
+      <Button variant={quiet ? undefined : "primary"} icon="plus" onClick={() => setOpen(true)}>
         {label}
       </Button>
       <Modal open={open} onClose={() => setOpen(false)} title="Make it your own">

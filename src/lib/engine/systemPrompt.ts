@@ -23,17 +23,24 @@ const TRUST_BOUNDARY =
 
 /**
  * Context for a turn that arrived from a phone: the user is away from the
- * computer, reads on a small screen, and (with remote control) is the one who
- * approves each action — so do the work end to end and report tersely.
+ * computer, reads on a small screen and may know nothing about computers.
  */
+const PLAIN_WORDS =
+  "Write every message for someone who knows nothing about computers: short, everyday words, the outcome first. " +
+  "Never include code, HTML, commands, file paths, logs or error text; name a file by its name and folder instead, " +
+  "and send the file itself when they want its contents. No headings, tables or Markdown. " +
+  "Only if they ask to see code may you show it.";
+
 function channelBrief(channel: ChannelRef): string {
   const where = channel.kind === "telegram" ? "Telegram" : "Discord";
   return channel.remote
     ? `\n\nYou are talking to your user through ${where} on their phone; they are away from this computer. ` +
-        "Do what they ask on this computer end to end with your tools instead of telling them how. Each action is " +
-        "sent to their phone for approval, so group work sensibly and state plainly what each action does. To see " +
-        "the screen use the screenshot tool; to give them a file use send_file. Keep replies short and phone-friendly."
-    : `\n\nYou are talking to your user through ${where} on their phone. Keep replies short and phone-friendly.`;
+        "Do what they ask on this computer end to end with your tools instead of telling them how. Ordinary " +
+        "steps run straight away; important ones (deleting, installing, changing files, sending things out) are put to " +
+        "them on their phone, so prefer few, simple steps and give each command a purpose in plain words. To see " +
+        "the screen use the screenshot tool; to give them a file use send_file. " +
+        PLAIN_WORDS
+    : `\n\nYou are talking to your user through ${where} on their phone. ${PLAIN_WORDS}`;
 }
 
 /** What a restricted assistant is told instead of memories, documents and team rosters. */

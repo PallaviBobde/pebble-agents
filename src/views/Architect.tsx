@@ -62,6 +62,13 @@ interface Draft {
   agents: { name: string; role: string; emoji: string; systemPrompt: string }[];
 }
 
+const IDEAS = [
+  "Plan trips: find flights and stays, compare prices, and build a day-by-day plan.",
+  "Run my newsletter: find stories, write drafts, and check the facts.",
+  "Help me find a job: search openings, tailor my resume, and practise interviews.",
+  "Look after my shop: answer customers, watch stock, and write product pages.",
+];
+
 /**
  * Validate the Architect's own output before it can reach `create()`. A model
  * that returns JSON without `agents` used to crash on `draft.agents.map`.
@@ -160,37 +167,56 @@ export function ArchitectView() {
         title="Architect"
         subtitle="Describe what you want — Claude designs a pack you can install"
       />
-      <PageBody className="max-w-3xl space-y-6">
-        <Card className="space-y-4">
-          <Field label="What should this pack do?">
-            <textarea
-              className="input min-h-[110px] resize-y leading-relaxed"
-              placeholder="e.g. A research team that finds academic papers, summarizes them, and drafts a literature review."
-              value={goal}
-              onChange={(e) => setGoal(e.target.value)}
-            />
-          </Field>
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-xs text-ink-3">Powered by Opus 4.8 · uses your API key</span>
-            <Button
-              variant="primary"
-              icon={busy ? undefined : "spark"}
-              onClick={design}
-              disabled={busy || !goal.trim()}
-            >
-              {busy ? (
-                <>
-                  <Spinner size={14} /> Designing…
-                </>
-              ) : (
-                "Design pack"
-              )}
-            </Button>
-          </div>
-          {error && (
-            <div className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">{error}</div>
-          )}
-        </Card>
+      <PageBody className="space-y-5">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <Card className="space-y-4">
+            <Field label="What should this pack do?">
+              <textarea
+                className="input min-h-[170px] resize-y leading-relaxed"
+                placeholder="e.g. A research team that finds academic papers, summarizes them, and drafts a literature review."
+                value={goal}
+                onChange={(e) => setGoal(e.target.value)}
+              />
+            </Field>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs text-ink-3">Uses your Claude API key</span>
+              <Button
+                variant="primary"
+                icon={busy ? undefined : "spark"}
+                onClick={design}
+                disabled={busy || !goal.trim()}
+              >
+                {busy ? (
+                  <>
+                    <Spinner size={14} /> Designing…
+                  </>
+                ) : (
+                  "Design pack"
+                )}
+              </Button>
+            </div>
+            {error && (
+              <div className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
+                {error}
+              </div>
+            )}
+          </Card>
+          <Card>
+            <CardHeader title="Need an idea?" hint="Pick one, then change it to fit." />
+            <ul className="-mx-2">
+              {IDEAS.map((idea) => (
+                <li key={idea}>
+                  <button
+                    className="w-full rounded-lg px-2 py-2 text-left text-[13px] leading-snug text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
+                    onClick={() => setGoal(idea)}
+                  >
+                    {idea}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </div>
 
         {draft && (
           <Card className="p-0">

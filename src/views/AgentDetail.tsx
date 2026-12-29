@@ -1,4 +1,5 @@
 import { lazy, Suspense, type ComponentType } from "react";
+import { ChatPanel } from "@/components/ChatPanel";
 import { BotFace } from "@/components/BotFace";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { presenceOf } from "@/lib/ui/presence";
@@ -64,46 +65,92 @@ export function AgentDetailView() {
     (state.fromGroup === groupPath || state.fromGroup.startsWith(`${groupPath}?chat=`))
       ? state.fromGroup
       : null;
-  return (
-    <div className="flex h-screen flex-col">
-      <div className="border-b border-border bg-bg px-3 sm:px-5 lg:px-7" data-tauri-drag-region>
-        <div className="flex min-h-[72px] items-center gap-2 sm:gap-3 py-3">
-          <BackButton fallback={fromGroup ?? "/agents"} label={fromGroup ? gap.name : "Chats"} />
-          <BotFace name={agent.name} size={44} mood={presenceOf(agent, live).mood} />
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-base font-semibold">{agent.name}</h1>
-            <p className="mt-0.5 truncate text-sm text-ink-3">{agent.role}</p>
-            {fromGroup && (
-              <Link to={fromGroup} className="inline-block max-w-full truncate text-xs text-brand hover:underline">
+  const who = (
+    <>
+      <BackButton fallback={fromGroup ?? "/agents"} label={fromGroup ? gap.name : "Chats"} className="md:hidden" />
+      <BotFace name={agent.name} size={34} mood={presenceOf(agent, live).mood} />
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate text-sm font-semibold leading-tight">{agent.name}</h1>
+        <p className="truncate text-xs text-ink-3">
+          {fromGroup && (
+            <>
+              <Link to={fromGroup} className="text-brand hover:underline">
                 Back to {gap.name}
               </Link>
-            )}
-          </div>
-          <Button
-            variant={customize ? "primary" : "ghost"}
-            icon={customize ? "message" : "settings"}
-            aria-label={customize ? "Back to chat" : "Customize"}
-            className="shrink-0 px-3"
-            aria-expanded={customize}
-            onClick={() => setTab(customize ? undefined : "config")}
-          >
-            <span className="hidden sm:inline">{customize ? "Back to chat" : "Customize"}</span>
-            <span className="sm:hidden">{customize ? "Chat" : "Edit"}</span>
-          </Button>
-        </div>
-        {customize && <Tabs tabs={tabs} value={selected.id} onChange={setTab} className="-mb-px" />}
+              {" · "}
+            </>
+          )}
+          {agent.role}
+        </p>
       </div>
-      <div className={customize ? "hidden" : "min-h-0 flex-1 overflow-hidden"}>
-        <Chat
-          key={`${agent.id}:${params.get("chat") ?? ""}`}
-          agent={agent}
-          initialConversationId={params.get("chat") ?? undefined}
-        />
+    </>
+  );
+  return (
+    <div className="flex h-full flex-col">
+      {customize && (
+        <div className="shrink-0 border-b border-border px-4">
+          <div className="flex h-14 items-center gap-3" data-tauri-drag-region>
+            {who}
+            <Button variant="primary" icon="message" onClick={() => setTab(undefined)}>
+              Back to chat
+            </Button>
+          </div>
+          <Tabs tabs={tabs} value={selected.id} onChange={setTab} className="-mb-px" />
+        </div>
+      )}
+      <div className={customize ? "hidden" : "relative flex min-h-0 flex-1"}>
+        <div className="min-w-0 flex-1">
+          <Chat
+            key={`${agent.id}:${params.get("chat") ?? ""}:${state?.pick ?? ""}`}
+            agent={agent}
+            initialConversationId={params.get("chat") ?? undefined}
+            heading={who}
+            actions={
+              <button className="btn-icon" aria-label="Customize" title="Customize" onClick={() => setTab("config")}>
+                <Icon name="settings" size={17} />
+              </button>
+            }
+          />
+        </div>
+        <ChatPanel
+          title="Details"
+          footer={
+            <Link to={`/remote?agent=${agent.id}`} className="btn-outline w-full">
+              <Icon name="phone" size={15} /> Use from your phone
+            </Link>
+          }
+        >
+          <div className="flex flex-col items-center px-5 pb-5 text-center">
+            <BotFace name={agent.name} size={72} />
+            <p className="mt-3 text-pretty text-[13px] text-ink-2">
+              {agent.status === "paused" ? "Automation is paused." : "Ready when you are."}
+            </p>
+            <Link to={`/gaps/${gap.id}`} className="mt-1 max-w-full truncate text-xs text-ink-3 hover:text-ink">
+              In {gap.name}
+            </Link>
+          </div>
+          <Facts
+            title="Can do"
+            icon="check"
+            items={agent.skills.filter((k) => k.enabled).map((k) => k.name)}
+            empty="Nothing added yet."
+            action="Change what it can do"
+            onOpen={() => setTab("skills")}
+          />
+          <Facts
+            title="Knows"
+            icon="book"
+            items={[...(gap.knowledge ?? []), ...agent.knowledge].map((d) => d.title)}
+            empty="No documents yet."
+            action="Add documents"
+            onOpen={() => setTab("knowledge")}
+          />
+        </ChatPanel>
       </div>
       {customize && (
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-3xl space-y-6 p-4 sm:p-6">
-            <div className="flex flex-wrap items-center gap-3 rounded-xl bg-surface p-4">
+          <div className="mx-auto w-full max-w-5xl space-y-5 px-5 py-6">
+            <div className="flex flex-wrap items-center gap-2">
               <Link to={`/remote?agent=${agent.id}`} className="btn-outline">
                 <Icon name="phone" size={15} />
                 Phone access
@@ -128,5 +175,38 @@ export function AgentDetailView() {
         </div>
       )}
     </div>
+  );
+}
+
+function Facts(props: {
+  title: string;
+  icon: string;
+  items: string[];
+  empty: string;
+  action: string;
+  onOpen: () => void;
+}) {
+  return (
+    <section className="border-t border-border px-5 py-4">
+      <h3 className="text-xs font-medium text-ink-3">{props.title}</h3>
+      {props.items.length ? (
+        <ul className="mt-2 space-y-1.5 text-[13px] text-ink-2">
+          {props.items.slice(0, 6).map((item, i) => (
+            <li key={i} className="flex items-center gap-2">
+              <Icon name={props.icon} size={13} className="shrink-0 text-ink-3" />
+              <span className="min-w-0 truncate" title={item}>
+                {item}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-[13px] text-ink-3">{props.empty}</p>
+      )}
+      <button className="mt-2.5 text-xs text-brand hover:underline" onClick={props.onOpen}>
+        {props.action}
+        {props.items.length > 6 && ` (${props.items.length - 6} more)`}
+      </button>
+    </section>
   );
 }

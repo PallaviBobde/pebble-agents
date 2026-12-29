@@ -10,6 +10,7 @@
  * hidden or closed, so nothing is lost on quit.
  */
 import type { PersistStorage, StorageValue } from "zustand/middleware";
+import { logger } from "./log";
 
 /** Quiet period before a write; short enough that a crash loses almost nothing. */
 const WRITE_DELAY_MS = 400;
@@ -38,6 +39,24 @@ function reportFailure(failed: boolean) {
   listeners.forEach((listener) => listener());
 }
 
+/** Unreadable saves that could not be copied aside: writing over them would lose the only copy. */
+const locked = new Set<string>();
+
+/**
+ * A damaged save starts its store empty, and the next write would replace the
+ * original for good. Keep a copy first (not under "forge.", so backups and
+ * restores leave it alone); without room for one, stop writing that store.
+ */
+function keepUnreadable(name: string, raw: string): void {
+  logger("storage").error("saved data was unreadable", { name });
+  try {
+    localStorage.setItem(`forge-unreadable:${name}:${Date.now()}`, raw);
+  } catch {
+    locked.add(name);
+    reportFailure(true);
+  }
+}
+
 /** Write everything pending now. */
 export function flushPendingWrites(): void {
   clearTimeout(timer);
@@ -46,6 +65,7 @@ export function flushPendingWrites(): void {
   checkpoint = undefined;
   if (suspended) return;
   for (const [name, value] of pending) {
+    if (locked.has(name)) continue;
     try {
       localStorage.setItem(name, JSON.stringify(value));
       pending.delete(name);
@@ -53,7 +73,7 @@ export function flushPendingWrites(): void {
       // Keep the latest value for Retry / backup; never silently discard it.
     }
   }
-  reportFailure(pending.size > 0);
+  reportFailure(pending.size > 0 || locked.size > 0);
 }
 
 /**
@@ -76,6 +96,7 @@ export function resetPendingWrites(): void {
   clearTimeout(checkpoint);
   checkpoint = undefined;
   pending.clear();
+  locked.clear();
   suspended = false;
   reportFailure(false);
 }
@@ -106,6 +127,7 @@ export function deferredStorage<S>(): PersistStorage<S> {
       try {
         return JSON.parse(raw) as StorageValue<S>;
       } catch {
+        keepUnreadable(name, raw);
         return null;
       }
     },

@@ -10,6 +10,7 @@ import {
   type InboundMessage,
 } from "@/lib/channelRuntime";
 import { useChannelRuntime, channelKey } from "@/stores/channelRuntime";
+import { useSettings } from "@/stores/settings";
 import { useGaps } from "@/stores/gaps";
 import { useConversations } from "@/stores/conversations";
 import { resetStores } from "@/test/reset";
@@ -19,6 +20,9 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 
 const runTurn = vi.hoisted(() => vi.fn(async () => ({ text: "done", inputTokens: 0, outputTokens: 0, costUsd: 0 })));
 vi.mock("@/lib/engine/conversationTurn", () => ({ runConversationTurn: runTurn }));
+
+const transcribe = vi.hoisted(() => vi.fn(async () => "Open my calendar"));
+vi.mock("@/lib/models/localVoice", () => ({ transcribe }));
 
 const OWNER = "u1";
 const CHAT = "100";
@@ -196,7 +200,7 @@ describe("phone approvals", () => {
     expect(rt().approvals).toHaveLength(0);
     await vi.waitFor(() => expect(sent()).toHaveLength(1));
     expect(sent()[0].buttons).toBeNull();
-    expect(sent()[0].text).toContain("Click on your screen");
+    expect(sent()[0].text).toContain("about to click on your screen");
   });
 
   it("asks again inside the window once the turn has read outside content", async () => {
@@ -205,7 +209,7 @@ describe("phone approvals", () => {
     turn.untrusted = true;
     const { p, id } = await ask(turn);
     expect(sent()[0].buttons).toHaveLength(3);
-    expect(sent()[0].text).toMatch(/outside content/);
+    expect(sent()[0].text).toMatch(/written by someone else/);
     await handleInbound(msg(`fa:no:${id}`, { kind: "callback" }));
     expect(await p).toBe("denied");
   });
@@ -228,4 +232,32 @@ describe("phone approvals", () => {
     await vi.waitFor(() => expect(result).toBe("denied"));
     expect(rt().approvals).toHaveLength(0);
   });
+});
+
+it("turns a voice note into text on this Mac, and runs it only once confirmed", async () => {
+  useChannelRuntime.setState({ running: { [key]: true } });
+  useSettings.setState({ voiceKey: undefined, localMedia: { voice: "whisper" } });
+  invoke.mockImplementation(async (cmd: string) => (cmd === "channel_fetch_file" ? btoa("OggS") : 42));
+  await handleInbound(msg("", { files: [{ file_ref: "v", name: "voice.ogg", voice: true }] }));
+  await vi.waitFor(() => expect(rt().approvals).toHaveLength(1));
+  expect(invoke.mock.calls.find(([c]) => c === "channel_fetch_file")![1]).toMatchObject({ voiceLocal: true });
+  expect(sent().slice(-1)[0].text).toContain("Open my calendar");
+  expect(runTurn).not.toHaveBeenCalled();
+  await handleInbound(msg(`fa:ok:${rt().approvals[0].id}`, { kind: "callback" }));
+  await vi.waitFor(() => expect(runTurn).toHaveBeenCalledTimes(1));
+});
+
+it("answers in plain words: no code, and no raw error text", async () => {
+  runTurn.mockResolvedValueOnce({ text: "Done.\n```sh\nrm x\n```", inputTokens: 0, outputTokens: 0, costUsd: 0 });
+  await handleInbound(msg("tidy up"));
+  await vi.waitFor(() => expect(sent().some((m) => /^Done\./.test(m.text))).toBe(true));
+  runTurn.mockRejectedValueOnce(new Error("ENOENT /usr/x stack"));
+  const before = sent().length;
+  await handleInbound(msg("again"));
+  await vi.waitFor(() => expect(sent().length).toBeGreaterThan(before));
+  await vi.waitFor(() => expect(rt().busy[key]).toBeFalsy());
+  const all = sent()
+    .map((m) => m.text)
+    .join("\n");
+  expect(all).not.toMatch(/rm x|ENOENT/);
 });

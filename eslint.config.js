@@ -66,6 +66,23 @@ export default tseslint.config(
   },
   ...layerRules,
   {
+    // Each screen folder stands alone; what two of them need lives in components/.
+    files: ["src/views/*/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^(@/views|(\\.\\./)+(agent|settings|workshop))/",
+              message: "Move what two screens share to src/components. See ARCHITECTURE.md.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["src/__tests__/**", "src/test/**"],
     rules: { "@typescript-eslint/no-explicit-any": "off", "no-console": "off" },
   },

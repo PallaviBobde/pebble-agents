@@ -9,7 +9,7 @@
  */
 
 import type { Agent, ChatMessage } from "@/types/domain";
-import { newTurn, type ChannelRef } from "@/lib/security/approval";
+import { newTurn, taint, type ChannelRef } from "@/lib/security/approval";
 import { isRestricted, runtimeFor } from "@/lib/security/agentPermissions";
 import { trackTurn } from "@/stores/presence";
 import { useSettings } from "@/stores/settings";
@@ -42,7 +42,7 @@ async function serveTurn(agent: Agent, history: ChatMessage[], opts: AgentTurnOp
   // shouting. Per-turn state (not a global) so a phone turn and a desktop
   // turn running at once can't taint each other.
   const turn = newTurn();
-  if (opts.untrusted) turn.untrusted = true;
+  if (opts.untrusted) taint(turn);
   const ctx: PreparedTurn["ctx"] = {
     agent,
     conversationId: opts.conversationId,

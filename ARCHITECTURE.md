@@ -48,6 +48,11 @@ enforces this, so a violation fails `pnpm lint`.
 | 9 | `lib/routines` | Scheduled turns. |
 | 10 | `hooks/`, `components/`, `views/` | React, in that order. |
 
+Inside `views/`, each screen's parts live in its own folder (`agent/`, `workshop/`,
+`settings/`) and never import from another's; lint enforces that too. What two screens
+share goes to `components/`. A pack page is `workshop/GapEditor.tsx` plus one file per
+tab in `workshop/sections/`.
+
 When a lower layer needs something from a higher one, the higher one registers it.
 `setApprover` (the dialog) and `setPhoneApprover` (the channel runtime) are the two
 cases.
@@ -87,6 +92,8 @@ Schedules and phone bots run in the app's page, so `backgroundThrottling` is `di
   or text with images. Failures are returned as `Error: …` for the model to read.
 - **`approve(request)`** (`security/approval.ts`): `ok`, `denied` or `timeout`. With nobody
   to ask, it is `denied`. A refusal holds for the rest of the turn; a permission never does.
+  On a phone, `channelRuntime/approvals.ts` skips the question for `routine` actions and asks
+  once per task for the screen (`security/importance.ts`). Unknown actions always ask.
 - **Native approval**: `shell_exec` and `http_fetch` also need a one-use token from
   `approval_token`, bound to that exact command or request.
 - **Taint**: `ctx.turn.untrusted` is set once outside content is read. Later prompts carry a
@@ -103,14 +110,27 @@ Schedules and phone bots run in the app's page, so `backgroundThrottling` is `di
 - `claude_code/`: `run.rs` and `codex.rs` build the command, `stream.rs` folds output into
   events, `RunGuard` removes a run's bridge tools and temp files on every way out.
 - `bridge.rs`: MCP on loopback, with a random secret per launch and tools scoped per run.
+- `media.rs`: images and short clips on this Mac. The engine and models are pinned by
+  SHA-256, and each run is its own process.
 - `record.rs`: SQLite. Conversations stay in the stores; this holds full tool output.
+
+## When something fails
+
+Handle a failure where the user can act on it, with a message there. Behind that:
+
+- `ErrorBoundary` wraps the app, each page and each chat, so a crash stays on its screen.
+- `ErrorNotice` shows any error or rejected promise no screen handled; `log.ts` records it.
+- `persistStorage.ts` copies a save it cannot read aside before anything writes over it.
+- `index.html` holds the message shown if the page never starts.
 
 ## Adding things
 
+- **A pack tab**: a file in `views/workshop/sections/` and one line in `GapEditor.tsx`.
 - **A tool**: write a `ClientTool` in the matching `lib/tools` file and list it in
   `SKILL_TOOLS`. If it reads outside content, add its name to `UNTRUSTED_OUTPUT`.
 - **A Claude model**: one row in `lib/models/catalog.ts`.
 - **A runtime**: a function from `PreparedTurn` to `AgentTurnResult`, chosen in `agentRun.ts`.
+- **A local image or video model**: one entry in `media.rs`, one line in `LocalMedia.tsx`.
 - **A phone provider**: a file in `src-tauri/src/channels/`, then `channelRuntime/send.ts`.
 
 ## Checks

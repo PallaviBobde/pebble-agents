@@ -1,11 +1,10 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import clsx from "clsx";
 import { Icon } from "./Icon";
-import { isActive, more, primary, settings, workspace, type Destination } from "./workspaceNav";
+import { isActive, isWithin, sections, type Section } from "./workspaceNav";
 import { isDesktop } from "@/lib/platform";
 import { useChannelRuntime } from "@/stores/channelRuntime";
-import { useSettings } from "@/stores/settings";
 import { useUpdate } from "@/stores/update";
 
 /** The Forge mark: an anvil on a plate, with one ember spark. Same silhouette
@@ -23,134 +22,107 @@ export function ForgeMark({ size = 22 }: { size?: number }) {
   );
 }
 
-function NavRow({ item, badge }: { item: Destination; badge?: ReactNode }) {
-  const { pathname, search } = useLocation();
-  const active = isActive(item, pathname, search);
-  return (
-    <Link
-      to={item.to}
-      aria-current={active ? "page" : undefined}
-      className={clsx(
-        "group flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm transition-colors",
-        active ? "bg-brand/[.13] font-semibold text-brand" : "text-ink-2 hover:bg-surface-2 hover:text-ink",
-      )}
-    >
-      <Icon name={item.icon} size={18} className={clsx("shrink-0", !active && "text-ink-3 group-hover:text-ink")} />
-      <span className="min-w-0 flex-1">{item.label}</span>
-      {badge}
-    </Link>
-  );
-}
+const Dot = () => <span aria-hidden className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-warn" />;
 
-export function SearchButton({ compact = false }: { compact?: boolean }) {
-  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
-  return (
-    <button
-      type="button"
-      aria-label="Search"
-      aria-haspopup="dialog"
-      aria-keyshortcuts="Meta+K Control+K"
-      onClick={() => window.dispatchEvent(new Event("forge:command-open"))}
-      className={
-        compact
-          ? "btn-ghost w-10 px-0"
-          : "flex h-10 w-full items-center gap-2.5 rounded-xl border border-border bg-bg/70 px-3 text-sm text-ink-2 transition-colors hover:border-border-strong hover:text-ink"
-      }
-    >
-      <Icon name="search" size={17} />
-      {!compact && (
-        <>
-          <span className="flex-1 text-left">Search</span>
-          <kbd className="kbd">{mac ? "⌘ K" : "Ctrl K"}</kbd>
-        </>
-      )}
-    </button>
-  );
-}
-
-export function Sidebar({ close }: { close: () => void }) {
-  const approvals = useChannelRuntime((s) => s.approvals.length);
-  const name = useSettings((s) => s.userName);
-  const { pathname, search } = useLocation();
-  const [expanded, setExpanded] = useState(() => more.some((item) => isActive(item, pathname, search)));
-  const advanced = more.some((item) => isActive(item, pathname, search));
+/** An icon over its name. The icon's plate carries the state, so names stay quiet. */
+function RailFace({ icon, label, children }: { icon: string; label: string; children?: ReactNode }) {
   return (
     <>
+      <span className="relative grid h-8 w-11 place-items-center rounded-xl transition-colors group-hover:bg-ink/[.07] group-aria-[current]:bg-brand/[.18] group-aria-[current]:text-brand">
+        <Icon name={icon} size={20} />
+        {children}
+      </span>
+      <span className="text-[11px] font-medium leading-none">{label}</span>
+    </>
+  );
+}
+const railItem =
+  "group flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-ink-3 transition-colors hover:text-ink aria-[current]:text-ink md:w-full md:flex-none";
+
+/** The whole app in one slim column (a bar along the bottom of a narrow window). */
+export function Rail() {
+  const { pathname, search } = useLocation();
+  const approvals = useChannelRuntime((s) => s.approvals.length);
+  return (
+    <aside
+      className="flex shrink-0 border-t border-border px-1 pb-[env(safe-area-inset-bottom)] md:w-[76px] md:flex-col md:border-0 md:px-2 md:pb-3"
+      data-tauri-drag-region
+    >
       <div
-        className={clsx("flex h-14 shrink-0 items-center gap-2.5 px-5", isDesktop() && "md:pl-[84px]")}
+        className={clsx("hidden shrink-0 place-items-center md:grid", isDesktop() ? "h-11" : "h-16")}
         data-tauri-drag-region
       >
-        <ForgeMark size={24} />
-        <span className="text-lg font-semibold tracking-tight">Forge</span>
-        <button className="btn-ghost ml-auto w-10 px-0 md:hidden" aria-label="Close navigation" onClick={close}>
-          <Icon name="x" />
-        </button>
+        {/* On the Mac the window buttons sit here. */}
+        {!isDesktop() && <ForgeMark size={28} />}
       </div>
-      <div className="px-3 pb-4 pt-1">
-        <SearchButton />
-      </div>
-      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-2" aria-label="Main">
-        {primary.map((item) => (
-          <NavRow key={item.to} item={item} />
+      <nav aria-label="Main" className="flex min-w-0 flex-1 md:flex-col md:gap-1.5" data-tauri-drag-region>
+        {sections.map((s) => (
+          <Link
+            key={s.to}
+            to={s.to}
+            aria-current={isWithin(s, pathname, search) ? "page" : undefined}
+            className={clsx(railItem, s.label === "Settings" && "md:order-last")}
+          >
+            <RailFace icon={s.icon} label={s.label}>
+              {s.label === "Settings" && approvals > 0 && <Dot />}
+            </RailFace>
+          </Link>
         ))}
-        <h2 className="px-3 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3">Workspace</h2>
-        {workspace.map((item) => (
-          <NavRow
-            key={item.to}
-            item={item}
-            badge={
-              item.to === "/remote" &&
-              approvals > 0 && (
-                <span
-                  className="rounded-full bg-warn/15 px-2 py-0.5 text-xs text-warn"
-                  aria-label={approvals + " awaiting approval"}
-                >
-                  {approvals}
-                </span>
-              )
-            }
-          />
-        ))}
-        <button
-          onClick={() => setExpanded(!expanded)}
-          aria-expanded={expanded}
-          aria-controls="more-navigation"
-          className={clsx(
-            "flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-sm hover:bg-surface-2",
-            advanced && !expanded ? "text-brand" : "text-ink-2",
-          )}
-        >
-          <Icon name="grid" size={18} className="text-ink-3" />
-          <span className="flex-1 text-left">More</span>
-          <Icon name="chevron" size={14} className={expanded ? "rotate-90" : ""} />
-        </button>
-        {expanded && (
-          <div id="more-navigation" className="ml-3 space-y-1 border-l border-border pl-1">
-            {more.map((item) => (
-              <NavRow key={item.to} item={item} />
-            ))}
-          </div>
-        )}
-      </nav>
-      <div className="space-y-2 border-t border-border p-3">
+        <div className="hidden flex-1 md:block" data-tauri-drag-region />
         <UpdateButton />
-        <NavRow item={settings} />
-        <Link
-          to="/settings?tab=appearance"
-          className="flex min-w-0 items-center gap-2.5 rounded-xl p-2 hover:bg-surface-2"
-          title="Profile and appearance"
+        <button
+          type="button"
+          aria-label="Search"
+          aria-haspopup="dialog"
+          aria-keyshortcuts="Meta+K Control+K"
+          title="Search (⌘K)"
+          onClick={() => window.dispatchEvent(new Event("forge:command-open"))}
+          className={railItem}
         >
-          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand/15 font-medium text-brand">
-            {name ? Array.from(name.trim())[0]?.toUpperCase() : <Icon name="user" size={16} />}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] font-medium">{name || "My workspace"}</span>
-            <span className="block text-xs text-ink-3">Profile &amp; theme</span>
-          </span>
-          <Icon name="chevron" size={14} className="text-ink-3" />
-        </Link>
+          <RailFace icon="search" label="Search" />
+        </button>
+      </nav>
+    </aside>
+  );
+}
+
+/** The pages of one section, beside the content (a scrolling strip when narrow). */
+export function SectionPages({ section }: { section: Section }) {
+  const { pathname, search } = useLocation();
+  const approvals = useChannelRuntime((s) => s.approvals.length);
+  return (
+    <nav
+      aria-label={section.label}
+      className="shrink-0 border-b border-border md:w-52 md:overflow-y-auto md:border-b-0 md:border-r"
+    >
+      <p
+        className="hidden h-14 items-center px-5 text-[17px] font-semibold tracking-tight md:flex"
+        data-tauri-drag-region
+      >
+        {section.label}
+      </p>
+      <div className="flex gap-1 overflow-x-auto p-2 md:flex-col md:gap-0.5 md:px-2.5 md:py-0">
+        {section.pages!.map((page) => (
+          <Link
+            key={page.to}
+            to={page.to}
+            aria-current={isActive(page, pathname, search) ? "page" : undefined}
+            className="group flex h-9 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-2.5 text-[13px] text-ink-2 transition-colors hover:bg-surface-2/60 hover:text-ink aria-[current]:bg-surface-2 aria-[current]:font-medium aria-[current]:text-ink"
+          >
+            <Icon name={page.icon} size={16} className="shrink-0 text-ink-3 group-aria-[current]:text-brand" />
+            {page.label}
+            {page.to === "/remote" && approvals > 0 && (
+              <span
+                className="ml-auto rounded-full bg-warn/15 px-2 text-xs tabular-nums text-warn"
+                aria-label={approvals + " awaiting approval"}
+              >
+                {approvals}
+              </span>
+            )}
+          </Link>
+        ))}
       </div>
-    </>
+    </nav>
   );
 }
 
@@ -159,31 +131,17 @@ function UpdateButton() {
   const { status, version, progress, error, install } = useUpdate();
   if (status !== "available" && status !== "downloading") return null;
   const busy = status === "downloading";
+  const label = busy ? `Updating… ${progress ?? 0}%` : `Update to v${version} and restart`;
   return (
-    <div className="anim-rise mt-1">
-      <button
-        onClick={() => void install()}
-        disabled={busy}
-        className="btn-primary h-auto w-full justify-start gap-2 px-2.5 py-2 text-left text-[13px]"
-      >
-        <Icon name="download" size={14} />
-        <span className="flex-1 truncate">
-          {busy ? `Updating… ${progress !== undefined ? `${progress}%` : ""}` : `Update to v${version}`}
-        </span>
-        {!busy && <span className="font-mono text-[10px] opacity-80">restart</span>}
-      </button>
-      {busy && (
-        <div
-          className="mt-1 h-[3px] overflow-hidden rounded-sm bg-surface-3"
-          role="progressbar"
-          aria-valuenow={progress ?? 0}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        >
-          <div className="h-full bg-brand transition-[width] duration-200" style={{ width: `${progress ?? 0}%` }} />
-        </div>
-      )}
-      {error && <p className="mt-1 px-1 text-[11px] text-danger">{error}</p>}
-    </div>
+    <button
+      type="button"
+      onClick={() => void install()}
+      disabled={busy}
+      aria-label={label}
+      title={error || label}
+      className={clsx(railItem, error ? "text-danger" : "text-brand")}
+    >
+      <RailFace icon="download" label={busy ? `${progress ?? 0}%` : error ? "Retry" : "Update"} />
+    </button>
   );
 }

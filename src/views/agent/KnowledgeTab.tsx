@@ -1,14 +1,14 @@
 import clsx from "clsx";
 import { Link } from "react-router-dom";
-import { useGaps } from "@/stores/gaps";
-import { useMemory, type MemoryNote } from "@/stores/memory";
-import type { Agent, Gap, KnowledgeDoc } from "@/types/domain";
-import { Button, Toggle } from "@/components/ui";
 import { Icon } from "@/components/Icon";
-import { useDialog } from "@/hooks/useDialog";
-import { AddDocumentButton, AddMemoryButton } from "@/components/AddKnowledge";
-import { relativeTime } from "@/lib/shared/format";
-import { ICON_BTN, ListCard, ROW } from "./ListCard";
+import { AddDocumentButton, AddMemoryButton } from "@/components/knowledge/AddKnowledge";
+import { DocumentsCard } from "@/components/knowledge/DocumentsCard";
+import { NotesCard } from "@/components/knowledge/NotesCard";
+import { ListCard, ROW } from "@/components/ListCard";
+import { Toggle } from "@/components/ui";
+import { useGaps } from "@/stores/gaps";
+import { useMemory } from "@/stores/memory";
+import type { Agent, Gap } from "@/types/domain";
 
 /**
  * What an agent knows: its own documents and memory, then what its pack
@@ -30,162 +30,6 @@ export function KnowledgeTab({ agent }: { agent: Agent }) {
       <AgentMemory agent={agent} />
       {gap && <SharedFromPack gap={gap} />}
     </div>
-  );
-}
-
-/** A pack's shared documents and memory, editable: the pack page's Knowledge section. */
-export function PackKnowledge({ gap }: { gap: Gap }) {
-  return (
-    <div className="space-y-6">
-      <p className="text-[13px] text-ink-2">
-        Shared with every agent in {gap.name}. Each agent also has its own documents and memory, on its Knowledge tab.
-      </p>
-      <DocumentsCard
-        title="Shared documents"
-        hint="Every agent in the pack reads these, alongside its own."
-        docs={gap.knowledge ?? []}
-        add={<AddDocumentButton gapId={gap.id} label="Add" />}
-        onRemove={(id) => useGaps.getState().removePackKnowledge(gap.id, id)}
-        removeBody="The document is removed from the pack, for every agent in it. This cannot be undone."
-      />
-      <NotesCard
-        title="Shared memory"
-        hint="Facts every agent in the pack keeps in mind. Facts agents save during a pack chat land here."
-        owner={{ gapId: gap.id }}
-        ownerName={gap.name}
-        add={<AddMemoryButton gapId={gap.id} label="Add" />}
-      />
-    </div>
-  );
-}
-
-export function DocumentsCard({
-  title,
-  hint,
-  docs,
-  add,
-  onRemove,
-  removeBody,
-}: {
-  title: string;
-  hint: string;
-  docs: KnowledgeDoc[];
-  add: React.ReactNode;
-  onRemove: (id: string) => void;
-  removeBody: string;
-}) {
-  const { confirm } = useDialog();
-  return (
-    <ListCard
-      title={title}
-      hint={hint}
-      action={add}
-      empty={docs.length === 0 && "No documents yet. Add a PDF, notes or an export."}
-    >
-      {docs.map((d) => (
-        <li key={d.id} className={ROW}>
-          <Icon name="book" size={15} className="shrink-0 text-ink-3" />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[13px] font-medium">{d.title}</div>
-            <div className="num text-[11px] text-ink-3">
-              {(d.bytes / 1024).toFixed(1)} KB · {relativeTime(d.addedAt)}
-            </div>
-          </div>
-          <button
-            className={ICON_BTN}
-            aria-label={`Delete document ${d.title}`}
-            onClick={async () => {
-              if (await confirm({ title: `Delete "${d.title}"?`, body: removeBody })) onRemove(d.id);
-            }}
-          >
-            <Icon name="trash" size={14} />
-          </button>
-        </li>
-      ))}
-    </ListCard>
-  );
-}
-
-/** One owner's memories (an agent's or a pack's): waiting ones to approve, then the kept ones. */
-function NotesCard({
-  title,
-  hint,
-  owner,
-  ownerName,
-  add,
-  settings,
-}: {
-  title: string;
-  hint: string;
-  owner: { agentId: string } | { gapId: string };
-  ownerName: string;
-  add: React.ReactNode;
-  settings?: React.ReactNode;
-}) {
-  const { confirm } = useDialog();
-  const notes = useMemory((s) => s.notes);
-  const { remove, approve, reject, clearAgent, clearPack } = useMemory.getState();
-  const belongs = (n: MemoryNote) =>
-    "gapId" in owner ? !n.agentId && n.gapId === owner.gapId : n.agentId === owner.agentId;
-  const kept = notes.filter((n) => belongs(n) && n.status !== "pending");
-  const pending = notes.filter((n) => belongs(n) && n.status === "pending");
-
-  const forgetAll = async () => {
-    const ok = await confirm({
-      title: `Forget everything in ${ownerName}'s ${title.toLowerCase()}?`,
-      body: `All ${kept.length} memories are deleted. This can't be undone.`,
-      confirmLabel: "Forget all",
-    });
-    if (!ok) return;
-    if ("gapId" in owner) clearPack(owner.gapId);
-    else clearAgent(owner.agentId);
-  };
-
-  return (
-    <ListCard
-      title={title}
-      hint={hint}
-      action={
-        <div className="flex items-center gap-2">
-          {kept.length > 0 && (
-            <Button variant="ghost" className="hover:text-danger" onClick={forgetAll}>
-              Forget all
-            </Button>
-          )}
-          {add}
-        </div>
-      }
-    >
-      {settings}
-      {pending.map((n) => (
-        <li key={n.id} className={clsx(ROW, "items-start bg-warn/[0.04]")}>
-          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-warn" aria-label="Waiting for your OK" />
-          <div className="min-w-0 flex-1 text-[13px]">
-            {n.text}
-            {n.proposedBy && <div className="text-[11px] text-ink-3">Proposed by {n.proposedBy}</div>}
-          </div>
-          <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => reject(n.id)}>
-            Discard
-          </Button>
-          <Button variant="primary" icon="check" className="h-7 px-2 text-xs" onClick={() => approve(n.id)}>
-            Keep
-          </Button>
-        </li>
-      ))}
-      {kept.length === 0 && pending.length === 0 ? (
-        <li className="px-5 py-5 text-center text-xs text-ink-3">Nothing remembered yet.</li>
-      ) : (
-        kept.map((n) => (
-          <li key={n.id} className={clsx(ROW, "items-start")}>
-            <div className="min-w-0 flex-1 text-[13px]">{n.text}</div>
-            <span className="num shrink-0 pt-0.5 text-[11px] text-ink-3">{relativeTime(n.createdAt)}</span>
-            <button className={clsx(ICON_BTN, "-my-1")} aria-label="Forget" onClick={() => remove(n.id)}>
-              <Icon name="x" size={14} />
-            </button>
-          </li>
-        ))
-      )}
-    </ListCard>
   );
 }
 
