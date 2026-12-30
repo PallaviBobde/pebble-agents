@@ -1,4 +1,4 @@
-/** What an agent looks like, from its name. The body is painted in components/world/figure.ts. */
+/** What an agent looks like, from its name. The body is built in components/world/figure.ts. */
 
 export const SPECIES = [
   "cat",
@@ -13,9 +13,10 @@ export const SPECIES = [
   "dog",
   "penguin",
   "mouse",
+  "elephant",
 ] as const;
-const OUTFITS = ["hoodie", "shirt", "dungarees", "jumper", "tee", "jacket"] as const;
-const EXTRAS = ["none", "none", "glasses", "headphones", "beanie", "cap", "bow", "scarf"] as const;
+export const OUTFITS = ["hoodie", "shirt", "dungarees", "jumper", "tee", "jacket"] as const;
+export const EXTRAS = ["none", "none", "glasses", "headphones", "beanie", "cap", "bow", "scarf"] as const;
 
 export type Species = (typeof SPECIES)[number];
 
@@ -37,6 +38,9 @@ export function botHash(s: string): number {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return h >>> 0;
 }
+
+/** The elephant came last. Counting round the first twelve keeps everybody else the animal they already were. */
+const FIRST = 12;
 
 /** Who is what, in the order of SPECIES and round again, so a team is a mix. Anyone else is decided by their name. */
 const CAST = [
@@ -68,8 +72,9 @@ export function lookOf(name: string): Look {
   if (!look) {
     const hash = botHash(key);
     const pick = <T>(from: readonly T[], turn: number) => from[(hash >>> turn) % from.length];
+    const hat = KNOWN.get(key) ?? ((hash >>> 24) % SPECIES.length === FIRST ? FIRST : hash % FIRST);
     look = {
-      species: SPECIES[(KNOWN.get(key) ?? hash) % SPECIES.length],
+      species: SPECIES[hat <= FIRST ? hat : hat % FIRST],
       coat: hash >>> 5,
       outfit: pick(OUTFITS, 8),
       extra: pick(EXTRAS, 12),

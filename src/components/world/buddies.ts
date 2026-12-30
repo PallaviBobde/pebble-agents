@@ -1,7 +1,7 @@
 import type { Mood } from "@/lib/ui/presence";
 import { botHash, lookOf } from "@/lib/ui/botLook";
 import { drawPerson, type Action } from "./person";
-import { canDraw, ready, show } from "./stage";
+import { ready, show } from "./stage";
 
 /** What a single character is up to outside the office. */
 export interface Act {
@@ -13,38 +13,38 @@ export interface Act {
 const DOING: Record<Act["mood"], Action> = {
   idle: "stand",
   think: "think",
-  work: "type",
+  work: "laptop",
   talk: "talk",
   ask: "raise",
   done: "cheer",
   oops: "sad",
   sleep: "sleep",
   greet: "wave",
-  connect: "stand",
+  connect: "connect",
   connected: "cheer",
 };
 
-/** How much of a character shows, in its own pixels: head and shoulders, or everything and room to jump. */
-const FACE = 22;
-const BODY = 42;
+/** How much of a character shows, in map pixels: a head with its ears, or everything and room to jump. */
+const FACE = 30;
+const BODY = 50;
+/** The middle of a face, above the feet. */
+const CHIN_UP = 23;
 
 function drawFace(g: CanvasRenderingContext2D, name: string, action: Action, time: number) {
   const { width, height } = g.canvas;
-  // Whole pixels stay crisp; the circle hides what is left over.
-  const scale = Math.max(1, Math.round(height / FACE));
-  g.setTransform(scale, 0, 0, scale, Math.round(width / 2), Math.round((height - 22 * scale) / 2));
-  drawPerson(g, lookOf(name), 0, 32, "down", action, time);
+  const scale = height / FACE;
+  g.setTransform(scale, 0, 0, scale, width / 2, height / 2 + CHIN_UP * scale);
+  drawPerson(g, lookOf(name), 0, 0, "down", action, time);
 }
 
 /** One still picture, for places too small to see it move. */
 export function portrait(canvas: HTMLCanvasElement, name: string) {
-  const g = canDraw() && ready(canvas, window.devicePixelRatio || 1);
+  const g = ready(canvas, window.devicePixelRatio || 1);
   if (g) drawFace(g, name, "stand", 1);
 }
 
 /** Put a living character in a canvas. Returns how to poke it and how to stop. */
 export function perform(canvas: HTMLCanvasElement, name: string, kind: "face" | "body", act: () => Act) {
-  if (!canDraw()) return undefined;
   const seed = (botHash(name) % 100) / 10;
   let poked = -Infinity;
   let gap = 14;
@@ -63,14 +63,13 @@ export function perform(canvas: HTMLCanvasElement, name: string, kind: "face" | 
         return false;
       }
       const { width, height } = g.canvas;
-      const scale = Math.max(1, Math.floor(height / BODY));
-      g.setTransform(scale, 0, 0, scale, Math.round(width / 2), height - 3 * scale);
+      const scale = height / BODY;
+      g.setTransform(scale, 0, 0, scale, width / 2, height - 4 * scale);
       drawPerson(g, lookOf(name), 0, 0, face, action, t);
-      if (mood === "work" && !cheering) laptop(g, t);
       if (mood === "connect" || mood === "connected") {
         const want = mood === "connected" ? 0 : 11 + 5 * Math.sin(t * 2.4);
         gap += (want - gap) * (dt ? 1 - Math.exp(-dt * 7) : 1);
-        cables(g, Math.round(gap), width / scale);
+        cables(g, gap, width / scale);
       }
       return action === "cheer" || mood === "connect" || mood === "connected";
     },
@@ -78,33 +77,24 @@ export function perform(canvas: HTMLCanvasElement, name: string, kind: "face" | 
   return { stop: show(view), poke: () => (poked = performance.now()) };
 }
 
-/** Seen from behind the lid, held at the waist. */
-function laptop(g: CanvasRenderingContext2D, time: number) {
-  g.fillStyle = "#2b2733";
-  g.fillRect(-9, -14, 18, 11);
-  g.fillStyle = "#b4bccb";
-  g.fillRect(-8, -13, 16, 9);
-  g.fillStyle = "#dfe4ec";
-  g.fillRect(-8, -13, 16, 1);
-  g.fillStyle = Math.floor(time * 3) % 2 ? "#4f8df5" : "#86b3ff";
-  g.fillRect(-1, -9, 2, 2);
-}
-
 /** A plug and a socket about to meet. */
 function cables(g: CanvasRenderingContext2D, gap: number, width: number) {
-  const y = -13;
-  const rect = (color: string, x: number, top: number, w: number, h: number) => {
+  const y = -11;
+  g.strokeStyle = "#2a2040";
+  g.lineWidth = 0.8;
+  const block = (color: string, x: number, top: number, w: number, h: number, round: number) => {
+    g.beginPath();
+    g.roundRect(x, top, w, h, round);
     g.fillStyle = color;
-    g.fillRect(x, top, w, h);
+    g.fill();
+    g.stroke();
   };
   for (const side of [-1, 1]) {
-    const block = (color: string, from: number, top: number, w: number, h: number) =>
-      rect(color, side < 0 ? -from - w - gap : from + gap, top, w, h);
-    block("#2b2733", 11, y + 1, width, 4);
-    block("#4f8df5", 11, y + 2, width, 2);
-    block("#2b2733", 0, y - 2, 12, 10);
-    block("#ff8a3d", 1, y - 1, 10, 8);
-    block("#ffb27a", 1, y - 1, 10, 2);
+    g.save();
+    g.scale(side, 1);
+    if (side < 0 && gap > 1) for (const at of [-2.4, 1]) block("#ffe1a3", gap - 3.5, y + at, 4.5, 1.6, 0.5);
+    block("#4f8df5", gap + 10, y - 1.3, width, 2.6, 1.3);
+    block("#ff8a3d", gap, y - 4, 11, 8, 2.6);
+    g.restore();
   }
-  if (gap > 1) for (const top of [y, y + 4]) rect("#f4d9a0", -gap, top, 4, 2);
 }

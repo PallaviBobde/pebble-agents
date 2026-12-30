@@ -1,19 +1,73 @@
-/** The office itself in pixels: floors, walls and furniture, all drawn here. */
+/** The office itself: floors, walls and furniture, drawn like the people in it, round and inked, sharp at any size. */
 import { BAND, KITCHEN, TILE, type OfficePlan, type PropName } from "./layout";
 
-type Brush = (color: string, x: number, y: number, w: number, h: number) => void;
+export const INK = "#2a2040";
+/** How thick the line round everything is, in map pixels. */
+const LINE = 0.55;
+const SHADOW = "rgb(42 32 64 / 0.16)";
+const WOOD = { top: "#f3bd7c", grain: "#e2a560", front: "#cf8a4d", dark: "#a8683a" };
+const STONE = { base: "#a79fc0", light: "#c0b9d6", dark: "#8a81a8" };
+const WHITE = "#fffaf2";
+const RED = "#ff6b6b";
+const YELLOW = "#ffd042";
+const GREEN = "#62c274";
 
-const INK = "#2b2733";
-const WOOD = { light: "#d9ab72", base: "#c6945c", dark: "#a47243", edge: "#6d4630" };
-const METAL = { light: "#dfe4ec", base: "#b4bccb", dark: "#7f889b" };
-const LEAF = ["#2f7d4f", "#4aa564", "#76c77a"];
+/** Draws in map pixels. Everything with a line round it is inked; `flat` things are paint. */
+export class Pen {
+  constructor(private readonly g: CanvasRenderingContext2D) {
+    g.lineJoin = g.lineCap = "round";
+  }
 
-/** A box with an outline, lit from above. */
-function box(p: Brush, x: number, y: number, w: number, h: number, color: string, top: string, topH = 1) {
-  p(INK, x + 1, y, w - 2, h);
-  p(INK, x, y + 1, w, h - 2);
-  p(color, x + 1, y + 1, w - 2, h - 2);
-  p(top, x + 1, y + 1, w - 2, topH);
+  /** A rounded box, with its front in another colour when it has one. */
+  box(color: string, x: number, y: number, w: number, h: number, r: number, front?: string, tall = 0) {
+    const shape = new Path2D();
+    shape.roundRect(x + LINE / 2, y + LINE / 2, w - LINE, h - LINE, r);
+    this.fill(color, shape);
+    if (front) {
+      this.g.save();
+      this.g.clip(shape);
+      this.flat(front, x, y + h - tall, w, tall);
+      this.g.restore();
+    }
+    this.ink(shape);
+  }
+
+  oval(color: string, x: number, y: number, rx: number, ry = rx, inked = true) {
+    const shape = new Path2D();
+    shape.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    this.fill(color, shape);
+    if (inked) this.ink(shape);
+  }
+
+  /** Any shape, as an SVG path. */
+  path(color: string, d: string, inked = true) {
+    const shape = new Path2D(d);
+    this.fill(color, shape);
+    if (inked) this.ink(shape);
+  }
+
+  flat(color: string, x: number, y: number, w: number, h: number, r = 0) {
+    const shape = new Path2D();
+    shape.roundRect(x, y, w, h, r);
+    this.fill(color, shape);
+  }
+
+  line(color: string, d: string, wide = LINE) {
+    this.g.strokeStyle = color;
+    this.g.lineWidth = wide;
+    this.g.stroke(new Path2D(d));
+  }
+
+  private fill(color: string, shape: Path2D) {
+    this.g.fillStyle = color;
+    this.g.fill(shape);
+  }
+
+  private ink(shape: Path2D) {
+    this.g.strokeStyle = INK;
+    this.g.lineWidth = LINE;
+    this.g.stroke(shape);
+  }
 }
 
 interface Piece {
@@ -24,14 +78,22 @@ interface Piece {
   dy: number;
   /** Tiles deep: people further forward than this are drawn over it. */
   deep: number;
-  paint: (p: Brush) => void;
+  paint: (p: Pen) => void;
 }
 
 /** The fire in the hearth, from the top left of its picture. */
-export const FIRE = { x: 24, y: 43 };
+export const FIRE = { x: 24, y: 44 };
 
 /** The screen on a desk, from the top left of the desk's picture. */
-export const SCREEN = { x: 14, y: 3, w: 16, h: 9 };
+export const SCREEN = { x: 14, y: 2.5, w: 16, h: 9.5 };
+
+/** Somewhere to put things: a wooden top, its front edge and two legs. */
+function woodenTop(p: Pen, w: number, y: number, h: number, floor: number) {
+  p.oval(SHADOW, w / 2, floor, w / 2 - 1, 2.4, false);
+  for (const x of [3, w - 8]) p.box(WOOD.dark, x, y + h - 5, 5, floor - y - h + 5.5, 1.8);
+  p.box(WOOD.top, 0, y, w, h, 4.5, WOOD.front, 5.5);
+  p.line("#ffd9a3", `M4 ${y + 1.8}H${w - 4}`, 0.9);
+}
 
 export const PIECES: Record<PropName, Piece> = {
   desk: {
@@ -41,29 +103,17 @@ export const PIECES: Record<PropName, Piece> = {
     dy: -10,
     deep: 2,
     paint: (p) => {
-      p("rgb(20 22 30 / 0.18)", 2, 38, 40, 3);
-      for (const x of [2, 37]) box(p, x, 30, 5, 10, WOOD.dark, WOOD.base);
-      box(p, 0, 11, 44, 23, WOOD.base, WOOD.light, 17);
-      p(WOOD.edge, 1, 29, 42, 1);
-      for (const [x, y, w] of [
-        [4, 15, 9],
-        [32, 14, 8],
-        [2, 20, 7],
-        [35, 22, 7],
-        [9, 26, 12],
-        [28, 27, 6],
-      ])
-        p(WOOD.base, x, y, w, 1);
-      box(p, 12, 1, 20, 13, METAL.base, METAL.light);
-      p("#262b3a", SCREEN.x, SCREEN.y, SCREEN.w, SCREEN.h);
-      p("#3b4358", 15, 4, 3, 1);
-      p("#3b4358", 15, 5, 1, 1);
-      p(INK, 20, 14, 4, 2);
-      p(METAL.dark, 17, 16, 10, 1);
-      box(p, 13, 19, 14, 6, "#eceff4", "#ffffff");
-      for (let i = 0; i < 5; i++) p(METAL.base, 15 + i * 2, 21 + (i % 2), 1, 1);
-      p(INK, 30, 20, 4, 5);
-      p("#eceff4", 31, 21, 2, 3);
+      woodenTop(p, 44, 11, 23, 39);
+      p.line(WOOD.grain, "M4 25.5H11M34 26H40M36 15.5H40", 0.8);
+      p.box("#8d88a8", 19.5, 12, 5, 5, 1);
+      p.oval("#a7a2c0", 22, 17, 6, 1.5);
+      p.box("#f1effa", 11.5, 0, 21, 14.5, 3.2);
+      p.flat("#3a3557", SCREEN.x, SCREEN.y, SCREEN.w, SCREEN.h, 1.6);
+      p.line("#6d678f", "M16.5 6.5L18.5 4.5M16.5 9L21 4.5", 0.9);
+      p.box(WHITE, 13.5, 20, 14, 5.6, 1.9);
+      p.line("#b9b3d0", "M15.8 22H25.2M16.8 23.8H24.2", 0.7);
+      p.oval(WHITE, 31.4, 22.8, 1.7, 2.3);
+      p.path("#ffe27a", "M4.2 17.2L9 16.6L9.6 21.4L4.8 22Z");
     },
   },
   chair: {
@@ -73,11 +123,10 @@ export const PIECES: Record<PropName, Piece> = {
     dy: 2,
     deep: 0,
     paint: (p) => {
-      p("rgb(20 22 30 / 0.2)", 2, 12, 11, 2);
-      p(INK, 2, 9, 2, 4);
-      p(INK, 10, 9, 2, 4);
-      box(p, 1, 0, 12, 11, "#5f7fb8", "#86a5da", 5);
-      p("#4a6699", 2, 7, 10, 1);
+      p.oval(SHADOW, 7, 12.6, 5.6, 1.2, false);
+      p.line(INK, "M4 9.5V12.4M10 9.5V12.4", 1.7);
+      p.box("#8fb4ff", 1, 0.4, 12, 10.6, 3.8, "#6690ea", 4);
+      p.line("#c3d7ff", "M4 2.4H8", 0.9);
     },
   },
   table: {
@@ -87,23 +136,14 @@ export const PIECES: Record<PropName, Piece> = {
     dy: -2,
     deep: 2,
     paint: (p) => {
-      p("rgb(20 22 30 / 0.18)", 4, 32, 42, 3);
-      for (const x of [4, 39]) box(p, x, 26, 5, 9, WOOD.dark, WOOD.base);
-      box(p, 0, 2, 48, 28, WOOD.base, WOOD.light, 22);
-      p(WOOD.edge, 1, 25, 46, 1);
-      for (const [x, y, w] of [
-        [4, 6, 12],
-        [30, 8, 13],
-        [6, 20, 10],
-        [27, 21, 14],
-      ])
-        p(WOOD.base, x, y, w, 1);
-      p("#fdfcf7", 8, 10, 9, 7);
-      for (const y of [12, 14]) p("#b9bfcc", 10, y, 5, 1);
-      p("#fdfcf7", 33, 11, 8, 7);
-      p("#f29b7f", 34, 13, 6, 2);
-      p("#f2ede2", 22, 12, 5, 5);
-      p("#7a4f38", 23, 13, 3, 2);
+      woodenTop(p, 48, 2, 28, 33.4);
+      p.line(WOOD.grain, "M4 20.5H12M33 6H43M36 21H43", 0.8);
+      p.path(WHITE, "M7.4 9.6L15.8 8.4L17 16.8L8.6 18Z");
+      p.line("#b9b3d0", "M9.8 11.6L14.6 10.9M10.1 13.7L14.9 13M10.4 15.8L13.4 15.3", 0.7);
+      p.path(WHITE, "M31.6 9.4L40.2 10.4L39.2 18.4L30.6 17.4Z");
+      p.path("#ffb59c", "M33 11.4L38.4 12L37.9 15.8L32.5 15.2Z", false);
+      p.line("#5b8def", "M26.5 20.5L31.5 21.4", 1.3);
+      mug(p, 21, 14.8);
     },
   },
   plant: {
@@ -113,20 +153,20 @@ export const PIECES: Record<PropName, Piece> = {
     dy: -15,
     deep: 1,
     paint: (p) => {
-      p("rgb(20 22 30 / 0.2)", 3, 27, 13, 3);
-      const leaves: [number, number, number, number, number][] = [
-        [8, 0, 3, 17, 1],
-        [4, 4, 3, 13, 0],
-        [12, 3, 3, 14, 0],
-        [1, 8, 3, 8, 1],
-        [15, 8, 2, 7, 1],
-        [6, 6, 2, 11, 2],
-        [11, 8, 2, 9, 2],
-      ];
-      for (const [x, y, w, h] of leaves) p("#1d4a37", x - 1, y + 1, w + 2, h);
-      for (const [x, y, w, h, c] of leaves) p(LEAF[c], x, y, w, h);
-      box(p, 4, 17, 11, 12, "#e8e2d8", "#ffffff", 2);
-      p("#c9c0b2", 12, 19, 2, 9);
+      p.oval(SHADOW, 9.5, 28, 6.8, 1.6, false);
+      for (const [d, color] of [
+        ["M9 19C2 18 0.6 12 1.2 8.6C6 9.4 9 13 9 19Z", "#4aa863"],
+        ["M9 19C16 18 17.4 12 16.8 8.6C12 9.4 9 13 9 19Z", "#4aa863"],
+        ["M9 19C3.6 13 4 6 6 3.4C10 6.6 11 13 9 19Z", GREEN],
+        ["M9 19C7.8 12 9.6 5 13 1.8C15.4 7 13.6 14.6 9 19Z", "#7fd88a"],
+      ])
+        p.path(color, d);
+      p.line("#4aa863", "M12.4 5C12 9.6 11 13.4 9.6 16.4M6.4 6.6C7.6 9.6 8.4 13 8.6 16", 0.6);
+      p.path("#ff9d6e", "M4.4 19H13.6L12.6 27.2Q12.4 28.6 11 28.6H7Q5.6 28.6 5.4 27.2Z");
+      p.box("#ffb48c", 3.4, 17, 11.2, 3.6, 1.6);
+      p.oval(INK, 7.3, 23.4, 0.55, 0.75, false);
+      p.oval(INK, 10.7, 23.4, 0.55, 0.75, false);
+      p.line(INK, "M8.3 24.6Q9 25.4 9.7 24.6", 0.5);
     },
   },
   cooler: {
@@ -136,15 +176,15 @@ export const PIECES: Record<PropName, Piece> = {
     dy: -19,
     deep: 1,
     paint: (p) => {
-      p("rgb(20 22 30 / 0.2)", 1, 32, 13, 2);
-      box(p, 2, 0, 10, 13, "#a9dcf5", "#dff4ff", 2);
-      p("#7cc0e8", 3, 7, 8, 5);
-      p("#ffffff", 4, 3, 1, 6);
-      box(p, 0, 12, 14, 21, METAL.light, "#ffffff", 2);
-      p(INK, 3, 17, 8, 6);
-      p("#5aa9e6", 4, 18, 2, 2);
-      p("#e6665a", 8, 18, 2, 2);
-      p(METAL.base, 1, 29, 12, 3);
+      p.oval(SHADOW, 7, 32.6, 6.6, 1.3, false);
+      p.box("#c9ecff", 2, 0.3, 10, 14, 3.6, "#7cc8fa", 8.5);
+      p.line("#ffffff", "M4.4 3.4V8", 1.1);
+      p.oval("#e8f7ff", 8.6, 8.4, 0.8, 0.8, false);
+      p.box(WHITE, 0.3, 12, 13.4, 20.8, 3, "#ddd8ec", 4.5);
+      p.flat("#4a4566", 3, 16, 8, 7.4, 1.8);
+      p.oval("#6cc4ff", 5.2, 18, 1, 1, false);
+      p.oval(RED, 8.8, 18, 1, 1, false);
+      p.path("#ffffff", "M5.6 20H8.4L8 23.4H6Z", false);
     },
   },
   counter: {
@@ -154,30 +194,27 @@ export const PIECES: Record<PropName, Piece> = {
     dy: -23,
     deep: 1,
     paint: (p) => {
-      p("rgb(20 22 30 / 0.2)", 1, 36, 63, 2);
-      box(p, 0, 12, 64, 25, WOOD.base, "#f4f1ea", 11);
-      p(INK, 1, 23, 62, 1);
-      for (const x of [2, 22, 42]) {
-        p(WOOD.light, x, 25, 19, 10);
-        p(WOOD.dark, x, 34, 19, 1);
-        p(INK, x + 7, 27, 5, 1);
+      p.oval(SHADOW, 32, 36.4, 31, 1.5, false);
+      p.box("#8fd0c2", 0.6, 18, 62.8, 18.6, 2.6);
+      for (const x of [3, 23, 43]) {
+        p.box("#a9e2d5", x, 25.4, 18, 9.4, 2.2);
+        p.oval(YELLOW, x + 9, 28.2, 1.2);
       }
+      p.box(WHITE, 0, 12, 64, 12, 3, "#e4d9d2", 2.6);
       // The coffee machine, its jug and some mugs.
-      box(p, 5, 0, 17, 20, "#4a5061", "#6a7185", 4);
-      p("#e6665a", 8, 2, 2, 2);
-      p("#76c77a", 12, 2, 2, 2);
-      p("#20232d", 8, 8, 11, 10);
-      p("#7a4f38", 10, 11, 7, 6);
-      p("#dfe4ec", 10, 10, 7, 1);
-      for (const x of [26, 33]) {
-        p("#f2ede2", x, 14, 5, 5);
-        p("#f29b7f", x, 16, 5, 1);
-        p("#cfc8ba", x + 5, 15, 1, 3);
-      }
-      box(p, 44, 14, 16, 8, METAL.base, METAL.dark);
-      p(METAL.light, 46, 17, 12, 3);
-      p(INK, 51, 8, 2, 7);
-      p(INK, 51, 8, 5, 2);
+      p.box("#5d5880", 5, 0.3, 17, 19.6, 3.6, "#4a4566", 4);
+      p.flat("#7a749f", 6.8, 1.8, 13.4, 3.4, 1.6);
+      p.oval(RED, 9.2, 3.5, 0.9, 0.9, false);
+      p.oval("#7fd88a", 12, 3.5, 0.9, 0.9, false);
+      p.flat("#2f2b47", 8, 7, 11, 9.6, 2);
+      p.path("#8a5238", "M10.4 10.4H16.6L17 14.8Q17 15.8 16 15.8H11Q10 15.8 10 14.8Z");
+      p.line("#ffffff", "M11.8 12V14", 0.7);
+      mug(p, 26, 19);
+      mug(p, 34, 19, YELLOW);
+      p.box("#c4c0d8", 44.6, 14, 15.4, 6.4, 2.6);
+      p.flat("#9f9aba", 46.4, 15.4, 11.8, 3.4, 1.7);
+      p.line(INK, "M52.2 15V9.6Q52.2 7.4 54.4 7.4Q56.2 7.4 56.2 9.4", 2.6);
+      p.line("#dcd9ea", "M52.2 14.8V9.6Q52.2 7.4 54.4 7.4Q56.2 7.4 56.2 9.2", 1.3);
     },
   },
   fridge: {
@@ -187,14 +224,15 @@ export const PIECES: Record<PropName, Piece> = {
     dy: -29,
     deep: 1,
     paint: (p) => {
-      p("rgb(20 22 30 / 0.2)", 1, 42, 17, 2);
-      box(p, 0, 0, 18, 43, METAL.light, "#f7f9fc", 3);
-      p(METAL.dark, 1, 16, 16, 1);
-      p(METAL.base, 14, 3, 3, 38);
-      p(INK, 3, 9, 1, 5);
-      p(INK, 3, 19, 1, 8);
-      p("#ffd93d", 8, 7, 3, 3);
-      p("#f29bb0", 7, 22, 4, 4);
+      p.oval(SHADOW, 9, 42.4, 8.6, 1.4, false);
+      p.box("#ffb9c0", 0.3, 0.3, 17.4, 42.2, 4.4, "#f294a0", 4);
+      p.flat("#ffd6da", 2.4, 2.2, 7, 1.5, 0.7);
+      p.line(INK, "M0.8 16H17.2");
+      p.line(INK, "M3.8 8.6V13M3.8 19.4V26.6", 1.9);
+      p.line("#ffffff", "M3.8 8.8V12.8M3.8 19.6V26.4", 0.8);
+      p.path(RED, "M11 9.6C8.6 7.8 9.4 5.6 11 6.6C12.6 5.6 13.4 7.8 11 9.6Z");
+      p.path(WHITE, "M8.6 21L14 20.4L14.6 26.4L9.2 27Z");
+      p.oval(YELLOW, 11.5, 23.6, 1.3, 1.3, false);
     },
   },
   shelf: {
@@ -204,17 +242,21 @@ export const PIECES: Record<PropName, Piece> = {
     dy: -29,
     deep: 1,
     paint: (p) => {
-      p("rgb(20 22 30 / 0.2)", 1, 42, 31, 2);
-      box(p, 0, 0, 32, 43, WOOD.dark, WOOD.light, 2);
-      const spines = ["#e6665a", "#5aa9e6", "#f4c95d", "#76c77a", "#c8a8e6", "#f29b7f", "#eceff4"];
-      for (const [row, y] of [4, 17, 30].entries()) {
-        p("#5b3a28", 2, y, 28, 11);
+      p.oval(SHADOW, 16, 42.4, 15, 1.5, false);
+      p.box(WOOD.top, 0.3, 0.3, 31.4, 42.2, 3.4, WOOD.front, 3);
+      const spines = [RED, "#6cb4ff", YELLOW, "#7fd88a", "#c79bf2", "#ffa26b", WHITE];
+      for (const [row, y] of [3.4, 15.8, 28.2].entries()) {
+        p.flat("#8a5238", 2.6, y, 26.8, 10.8, 1.6);
         for (let i = 0; i < 8; i++) {
-          if ((i + row * 3) % 7 === 6) continue;
-          const tall = 7 + ((i * 5 + row) % 3);
-          p(spines[(i * 3 + row) % spines.length], 3 + i * 3 + (i > 4 ? 2 : 0), y + 11 - tall, 2, tall);
+          const x = 3.4 + i * 3.2;
+          if (row === 1 && i > 5) continue;
+          const tall = 7.4 + ((i * 5 + row) % 3);
+          p.box(spines[(i * 3 + row) % spines.length], x, y + 10.8 - tall, 3.2, tall, 0.8);
         }
       }
+      // A cactus among the books.
+      p.path(GREEN, "M24 23.4V20.6Q25.6 17.6 27.2 20.6V23.4Z");
+      p.box("#ffb48c", 23, 23, 5.2, 3.6, 1);
     },
   },
   hearth: {
@@ -224,24 +266,32 @@ export const PIECES: Record<PropName, Piece> = {
     dy: -35,
     deep: 1,
     paint: (p) => {
-      p("rgb(20 22 30 / 0.2)", 1, 48, 47, 2);
-      box(p, 12, 0, 24, 14, "#7b7486", "#9b94a6", 2);
-      box(p, 4, 12, 40, 37, "#7b7486", "#9b94a6", 2);
-      // Stones, laid in courses.
-      for (let row = 0; row < 6; row++) {
-        for (let i = 0; i < 5; i++) p("#645d70", 5 + ((i * 9 + (row % 2) * 4) % 37), 16 + row * 5, 1, 4);
-        p("#645d70", 5, 20 + row * 5, 38, 1);
-      }
-      box(p, 0, 12, 48, 5, WOOD.base, WOOD.light, 2);
-      box(p, 12, 23, 24, 26, "#241a22", "#3b2830", 1);
-      p("#5b3a28", 15, 43, 18, 3);
-      p("#7a4f38", 17, 42, 13, 2);
-      // An anvil on the mantel: this is a forge, after all.
-      p(INK, 18, 5, 13, 3);
-      p(INK, 15, 6, 4, 1);
-      p(INK, 22, 8, 5, 2);
-      p(INK, 20, 10, 9, 2);
-      p("#b4bccb", 19, 5, 11, 1);
+      p.oval(SHADOW, 24, 48.4, 23, 1.6, false);
+      p.box(STONE.base, 12, -4, 24, 20, 2, STONE.dark, 6);
+      p.box(STONE.base, 3.4, 13, 41.2, 35.6, 3);
+      for (const [x, y, w] of [
+        [5.4, 19, 5],
+        [38, 19.6, 4.6],
+        [5, 26, 4.2],
+        [38.6, 27.4, 4],
+        [5.6, 33, 5],
+        [38, 35, 4.8],
+        [5, 40.4, 4.4],
+        [38.4, 42, 4.4],
+        [15, 2, 6],
+        [26, 4.4, 6.4],
+      ])
+        p.flat(STONE.light, x, y, w, 3.6, 1.7);
+      p.path("#3a2438", "M12 48V31Q12 21 24 21Q36 21 36 31V48Z");
+      p.path("#5a3040", "M15.4 47.4V33Q15.4 25 24 25Q32.6 25 32.6 33V47.4Z", false);
+      p.box(WOOD.dark, 15, 43.4, 18, 4, 2);
+      p.box(WOOD.front, 17.4, 40.8, 13, 3.8, 1.9);
+      p.box(WOOD.top, 0, 12, 48, 5.4, 2.4, WOOD.front, 2.2);
+      // Two pebbles on the mantel, keeping warm.
+      p.path("#fff0d6", "M17.6 12C16.4 6 19.4 2.6 23.6 2.8C28 3 29.6 7 28.4 12Z");
+      p.oval(INK, 21.4, 7.6, 0.75, 1.1, false);
+      p.oval(INK, 25, 7.6, 0.75, 1.1, false);
+      p.path("#ff9d3f", "M29.4 12C28.8 9 30.4 7.6 32.2 7.8C34.4 8 35 10 34.4 12Z");
     },
   },
   sofa: {
@@ -251,129 +301,193 @@ export const PIECES: Record<PropName, Piece> = {
     dy: -10,
     deep: 0,
     paint: (p) => {
-      p("rgb(20 22 30 / 0.2)", 2, 24, 45, 2);
-      box(p, 0, 0, 48, 24, "#4f9d8d", "#74c0af", 3);
-      for (const x of [6, 24]) box(p, x, 9, 18, 10, "#68b5a5", "#8dd2c3", 4);
-      box(p, 0, 6, 7, 18, "#5aab9b", "#8dd2c3", 2);
-      box(p, 41, 6, 7, 18, "#5aab9b", "#8dd2c3", 2);
+      p.oval(SHADOW, 24, 24.6, 23, 1.6, false);
+      for (const x of [4, 40]) p.box(WOOD.dark, x, 21.4, 4, 3.8, 1.2);
+      p.box("#54bfa6", 2, 0.3, 44, 20, 6);
+      p.line("#93e4cf", "M9 2.6H26", 1);
+      for (const x of [6, 24]) p.box("#7fdcc4", x, 9.4, 18, 11, 3.4, "#54bfa6", 3.4);
+      for (const x of [0.3, 40.2]) p.box("#6bd0b8", x, 6, 7.5, 17.4, 3.6, "#48ab94", 5);
+      p.path("#ffd98a", "M9.4 6.2L15.4 5L17 11.2L10.8 12.6Z");
     },
   },
 };
 
+/** A mug with its foot at `y`, like the ones people carry. */
+export function mug(p: Pen, x: number, y: number, color = RED) {
+  p.line(INK, `M${x + 4.6} ${y - 3.4}Q${x + 7} ${y - 2.6} ${x + 4.6} ${y - 1.4}`, 1.6);
+  p.line(color, `M${x + 4.6} ${y - 3.4}Q${x + 7} ${y - 2.6} ${x + 4.6} ${y - 1.4}`, 0.6);
+  p.box(color, x, y - 5, 5, 5, 1.3);
+  p.oval("#7a4a34", x + 2.5, y - 4.3, 1.6, 0.5, false);
+}
+
+function paint(w: number, h: number, scale: number, draw: (p: Pen, g: CanvasRenderingContext2D) => void) {
+  const canvas = document.createElement("canvas");
+  canvas.width = w * scale;
+  canvas.height = h * scale;
+  const g = canvas.getContext("2d")!;
+  g.scale(scale, scale);
+  draw(new Pen(g), g);
+  return canvas;
+}
+
+/** Canvas pixels to a map pixel: whole, so tiles meet without a gap, and never less than is shown. */
+const sharpness = (scale: number) => Math.max(1, Math.min(12, Math.ceil(scale)));
+/** Room above a piece for what sticks out of the top. */
+const OVER = 5;
 const painted = new Map<string, HTMLCanvasElement>();
 
-function paint(w: number, h: number, draw: (p: Brush) => void): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const g = canvas.getContext("2d")!;
-  draw((color, x, y, width, height) => {
-    g.fillStyle = color;
-    g.fillRect(x, y, width, height);
-  });
-  return canvas;
+export function drawPiece(g: CanvasRenderingContext2D, name: PropName, x: number, y: number, scale: number) {
+  const { w, h, dx, dy, paint: draw } = PIECES[name];
+  const key = `${name}${sharpness(scale)}`;
+  let canvas = painted.get(key);
+  if (!canvas) {
+    canvas = paint(w, h + OVER, sharpness(scale), (p, page) => {
+      page.translate(0, OVER);
+      draw(p);
+    });
+    painted.set(key, canvas);
+  }
+  g.drawImage(canvas, x * TILE + dx, y * TILE + dy - OVER, w, h + OVER);
 }
 
-export function picture(name: PropName): HTMLCanvasElement {
-  let canvas = painted.get(name);
-  if (!canvas) painted.set(name, (canvas = paint(PIECES[name].w, PIECES[name].h, PIECES[name].paint)));
-  return canvas;
-}
-
-const FACE = { cap: "#fffdf8", base: "#eee7dc", foot: "#cdc3b6" };
 const mix = (color: string, amount: number, other: string) => `color-mix(in srgb, ${color} ${amount}%, ${other})`;
 
-/** Each team has a floor of its own: boards, checks, carpet or bricks, in a hint of the team's colour. */
-function ground(p: Brush, style: number, tint: string, x: number, y: number) {
+/** Each team has a floor of its own: boards, checks, carpet or tiles, in a hint of the team's colour. */
+function ground(p: Pen, style: number, tint: string, x: number, y: number) {
   const [px, py] = [x * TILE, y * TILE];
   switch (style % 4) {
     case 0: {
-      const [board, seam] = [mix(tint, 14, "#d2a878"), mix(tint, 14, "#b98b5c")];
-      p(board, px, py, TILE, TILE);
-      if ((x + y) % 3 === 0) p(mix(tint, 14, "#dab487"), px, py, TILE, 7);
-      p(seam, px, py + 7, TILE, 1);
-      p(seam, px, py + 15, TILE, 1);
-      if (x % 3 === 0) p(seam, px + 4, py, 1, 7);
-      if (x % 3 === 1) p(seam, px + 11, py + 8, 1, 7);
+      const seam = mix(tint, 14, "#d9a873");
+      p.flat(mix(tint, 12, "#f0c896"), px, py, TILE, TILE);
+      if ((x + y) % 3 === 0) p.flat(mix(tint, 12, "#f6d3a6"), px, py, TILE, 8);
+      if ((x + 2 * y) % 5 === 0) p.flat(mix(tint, 12, "#eabf8a"), px, py + 8, TILE, 8);
+      p.flat(seam, px, py + 7.6, TILE, 0.6);
+      p.flat(seam, px, py + 15.4, TILE, 0.6);
+      if (x % 3 === 0) p.flat(seam, px + 4, py, 0.6, 8);
+      if (x % 3 === 1) p.flat(seam, px + 11, py + 8, 0.6, 8);
       break;
     }
     case 1:
-      p((x + y) % 2 ? mix(tint, 22, "#e6e0d8") : mix(tint, 34, "#d3cbc4"), px, py, TILE, TILE);
+      p.flat(mix(tint, 18, "#fbf3e8"), px, py, TILE, TILE);
+      if ((x + y) % 2) p.flat(mix(tint, 34, "#efe4d8"), px, py, TILE, TILE);
       break;
     case 2:
-      p(mix(tint, 38, "#8a8fa3"), px, py, TILE, TILE);
-      for (const at of [3, 11]) p(mix(tint, 55, "#a4a9bb"), px + at, py + at, 2, 2);
+      p.flat(mix(tint, 34, "#cfc8e6"), px, py, TILE, TILE);
+      p.oval(mix(tint, 26, "#e4dff3"), px + 4, py + 4, 1.1, 1.1, false);
+      p.oval(mix(tint, 26, "#e4dff3"), px + 12, py + 12, 1.1, 1.1, false);
       break;
-    default: {
-      const seam = mix(tint, 18, "#a69a92");
-      p(mix(tint, 22, "#cbbfb4"), px, py, TILE, TILE);
-      p(seam, px, py + 7, TILE, 1);
-      p(seam, px, py + 15, TILE, 1);
-      p(seam, px + 7, py, 1, 7);
-      p(seam, px + 15, py + 8, 1, 7);
-    }
+    default:
+      p.flat(mix(tint, 22, "#d8cbc6"), px, py, TILE, TILE);
+      for (const [ox, oy] of [
+        [0, 0],
+        [8, 0],
+        [0, 8],
+        [8, 8],
+      ])
+        p.flat(
+          mix(tint, (x * 2 + y + ox / 8 + oy) % 5 ? 16 : 24, "#f0e6df"),
+          px + ox + 0.4,
+          py + oy + 0.4,
+          7.2,
+          7.2,
+          1.8,
+        );
   }
 }
 
+/** A window with curtains, and the weather of the hour in it. */
+function pane(p: Pen, x: number, y: number, tint: string, hour: number) {
+  const day = hour >= 7 && hour < 17;
+  const night = hour < 5 || hour >= 20;
+  p.box(WHITE, x, y, 34, 20, 4);
+  p.flat(day ? "#9adcff" : night ? "#3b3f7d" : "#ffb583", x + 2.4, y + 2.4, 29.2, 15.2, 2.4);
+  if (day) {
+    p.path(
+      "#ffffff",
+      `M${x + 9} ${y + 12}q-2.6 0 -2.2-2.2q.6-1.8 2.4-1.4q1-2.6 3.6-1.2q2.8-.2 2.4 2.4q1.8 2.4-1 2.4Z`,
+      false,
+    );
+    p.path("#ffffff", `M${x + 21.4} ${y + 8.4}q-2 0-1.6-1.6q.8-1.6 2.4-.8q1.6-1.4 2.8.4q1.6 1.8-.4 2Z`, false);
+  } else if (night) {
+    p.oval("#ffeeb0", x + 23.4, y + 7.2, 2.6, 2.6, false);
+    p.oval("#3b3f7d", x + 24.6, y + 6.4, 2.2, 2.2, false);
+    for (const [sx, sy] of [
+      [8, 6],
+      [12.6, 11.4],
+      [20, 13],
+    ])
+      p.oval("#fff6d0", x + sx, y + sy, 0.55, 0.55, false);
+  } else p.oval("#fff0b8", x + 22.6, y + 13.4, 3.6, 3.6, false);
+  p.flat(WHITE, x + 16.2, y + 2, 1.6, 16);
+  for (const [at, away] of [
+    [x + 1.4, 1],
+    [x + 32.6, -1],
+  ])
+    p.path(
+      mix(tint, 62, "#ffffff"),
+      `M${at} ${y + 1.2}h${7 * away}q${-0.4 * away} 7 ${-5.4 * away} 11.4h${-1.6 * away}Z`,
+    );
+  p.line(INK, `M${x - 0.6} ${y + 1.2}H${x + 34.6}`, 1.5);
+  p.box(WHITE, x - 1.6, y + 18.4, 37.2, 3.4, 1.5);
+}
+
 /** Everything that never moves, painted once: floors, walls, windows and rugs. */
-export function paintShell(plan: OfficePlan, colors: Map<string, string>): HTMLCanvasElement {
+export function paintShell(plan: OfficePlan, colors: Map<string, string>, scale: number): HTMLCanvasElement {
   const { w, h, floor } = plan;
   const at = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && floor[y * w + x] === 1;
-  return paint(w * TILE, h * TILE, (p) => {
-    p(INK, 0, 0, w * TILE, h * TILE);
-    p(FACE.cap, 2, 2, w * TILE - 4, h * TILE - 4);
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        if (!at(x, y)) continue;
-        const room =
-          plan.rooms.find((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y < r.y + r.d) ??
-          plan.rooms.find((r) => x >= r.x && x < r.x + r.w && y < r.y)!;
-        const tint = colors.get(room.id) ?? "#8fb8c9";
-        const px = x * TILE;
-        const py = y * TILE;
-        if (room.id === KITCHEN) {
-          p((x + y) % 2 ? "#e4d9c8" : "#d3c4ae", px, py, TILE, TILE);
-          continue;
-        }
-        ground(p, plan.rooms.indexOf(room), tint, x, y);
-      }
-    // Edges: a dark line wherever wall meets floor, and soft shade under each wall.
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        if (!at(x, y)) continue;
-        const px = x * TILE;
-        const py = y * TILE;
-        if (!at(x - 1, y)) {
-          p(INK, px - 2, py, 2, TILE);
-          p("rgb(20 22 30 / 0.12)", px, py, 3, TILE);
-        }
-        if (!at(x + 1, y)) p(INK, px + TILE, py, 2, TILE);
-        if (!at(x, y + 1)) p(INK, px - 2, py + TILE, TILE + 4, 2);
-        if (!at(x, y - 1)) p("rgb(20 22 30 / 0.14)", px, py, TILE, 4);
-      }
+  // Whatever the zoom, no more than about 60 MB of floor.
+  const most = Math.max(1, Math.floor(Math.sqrt(16e6 / (w * h * TILE * TILE))));
+  return paint(w * TILE, h * TILE, Math.min(most, sharpness(scale)), (p, g) => {
+    p.box("#fff6e9", 0, 0, w * TILE, h * TILE, 9);
+    const tiles: [number, number][] = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (at(x, y)) tiles.push([x, y]);
+    const faces = plan.rooms.flatMap((room) =>
+      Array.from({ length: room.w }, (_, i) => room.x + i)
+        .filter((x) => !at(x, room.y - 1))
+        .map((x) => ({ room, x: x * TILE, y: (room.y - BAND + 1) * TILE })),
+    );
+    // One line round floor and walls together: ink behind them all, then each on top.
+    const inside = new Path2D();
+    for (const [x, y] of tiles) inside.rect(x * TILE, y * TILE, TILE, TILE);
+    for (const { x, y } of faces) inside.rect(x, y, TILE, 2 * TILE);
+    g.strokeStyle = INK;
+    g.lineWidth = 2.2;
+    g.stroke(inside);
+
+    for (const [x, y] of tiles) {
+      const room =
+        plan.rooms.find((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y < r.y + r.d) ??
+        plan.rooms.find((r) => x >= r.x && x < r.x + r.w && y < r.y)!;
+      if (room.id === KITCHEN) p.flat((x + y) % 2 ? "#fff3df" : "#f6dcc0", x * TILE, y * TILE, TILE, TILE);
+      else ground(p, plan.rooms.indexOf(room), colors.get(room.id) ?? "#8fb8c9", x, y);
+    }
+    for (const [x, y] of tiles) {
+      if (!at(x - 1, y)) p.flat("rgb(42 32 64 / 0.09)", x * TILE, y * TILE, 3, TILE);
+      if (!at(x, y - 1)) p.flat("rgb(42 32 64 / 0.12)", x * TILE, y * TILE, TILE, 4);
+    }
+    for (const { room, x, y } of faces) {
+      const tint = colors.get(room.id) ?? "#ffb48c";
+      p.flat(mix(tint, 26, "#fff4e6"), x, y, TILE, 32);
+      p.flat(mix(tint, 34, "#fff4e6"), x + 4, y, 4, 32);
+      p.flat(mix(tint, 34, "#fff4e6"), x + 12, y, 4, 32);
+      p.flat(mix(tint, 72, "#ffffff"), x, y, TILE, 2.4);
+      p.flat("#fffaf2", x, y + 24, TILE, 8);
+      p.flat("#e8dccf", x, y + 29.4, TILE, 2.6);
+      p.flat(INK, x, y + 23.6, TILE, 0.6);
+      p.flat(INK, x, y + 31.2, TILE, 0.8);
+      if (at(x / TILE - 1, room.y - 1)) p.flat(INK, x - 0.6, y, 1.1, 32);
+    }
+
     const hour = new Date().getHours();
-    const [sky, glow, beam] =
+    const beam =
       hour >= 7 && hour < 17
-        ? ["#8ecbf2", "#c9e9ff", "rgb(255 250 225 / 0.2)"]
+        ? "rgb(255 252 230 / 0.32)"
         : hour >= 5 && hour < 20
-          ? ["#f0a077", "#ffd2a8", "rgb(255 180 110 / 0.2)"]
-          : ["#2c3463", "#5461a0", "rgb(120 140 230 / 0.1)"];
+          ? "rgb(255 200 140 / 0.26)"
+          : "rgb(130 140 240 / 0.12)";
     for (const room of plan.rooms) {
-      const tint = colors.get(room.id) ?? "#d9ab72";
-      const top = (room.y - BAND) * TILE;
-      for (let x = room.x; x < room.x + room.w; x++) {
-        if (at(x, room.y - 1)) continue;
-        const px = x * TILE;
-        const [from, to] = [at(x - 1, room.y - 1) ? 2 : 0, at(x + 1, room.y - 1) ? 2 : 0];
-        p(INK, px, top + 14, TILE, 2);
-        p(mix(tint, 16, FACE.base), px, top + 16, TILE, 32);
-        p(mix(tint, 70, "#ffffff"), px, top + 16, TILE, 2);
-        p(FACE.foot, px, top + 43, TILE, 3);
-        p(INK, px, top + 46, TILE, 2);
-        if (from) p(INK, px - 2, top, 2, 48);
-        if (to) p(INK, px + TILE, top, 2, 48);
-      }
       if (room.id === KITCHEN) continue;
+      const tint = colors.get(room.id) ?? "#ffb48c";
       // Windows, over the middle of the room and clear of its sign and any doorway.
       const count = Math.max(1, Math.floor((room.w - 4) / 6));
       for (let i = 0; i < count; i++) {
@@ -382,27 +496,19 @@ export function paintShell(plan: OfficePlan, colors: Map<string, string>): HTMLC
           (q) => q.y === room.y && q.name !== "desk" && q.x * TILE < x + 38 && (q.x + 2) * TILE > x - 4,
         );
         if (tall) continue;
-        const y = top + 19;
-        p(INK, x, y, 34, 20);
-        p("#ffffff", x + 1, y + 1, 32, 18);
-        p(sky, x + 3, y + 3, 13, 14);
-        p(sky, x + 18, y + 3, 13, 14);
-        for (let k = 0; k < 5; k++) for (const pane of [6, 21]) p(glow, x + pane + 5 - k, y + 5 + k * 2, 3, 2);
-        p(INK, x - 1, y + 20, 36, 2);
+        pane(p, x, (room.y - BAND) * TILE + 18, tint, hour);
         // What comes in through it, lying across the floor.
-        for (let k = 0; k < 44; k++)
-          for (const pane of [0, 17]) p(beam, x + 2 + pane + Math.floor(k / 3), room.y * TILE + k, 14, 1);
+        for (const side of [3, 18.4]) p.path(beam, `M${x + side} ${room.y * TILE}h13l15 44h-13Z`, false);
       }
     }
     for (const prop of plan.props) {
       if (prop.name !== "table" && prop.name !== "sofa") continue;
       const room = plan.rooms.find((r) => prop.x >= r.x && prop.x < r.x + r.w && prop.y >= r.y && prop.y < r.y + r.d)!;
-      const tint = room.id === KITCHEN ? "#e59a6a" : (colors.get(room.id) ?? "#8fb8c9");
+      const tint = room.id === KITCHEN ? "#ff9d6e" : (colors.get(room.id) ?? "#8fb8c9");
       const [x, y] = [prop.x * TILE - 18, prop.y * TILE - 14];
-      p(mix(tint, 55, "#4a4358"), x, y, 84, 60);
-      p(mix(tint, 55, "#ffffff"), x + 2, y + 2, 80, 56);
-      p(mix(tint, 80, "#ffffff"), x + 5, y + 5, 74, 50);
-      p(mix(tint, 45, "#ffffff"), x + 7, y + 7, 70, 46);
+      p.box(mix(tint, 62, "#ffffff"), x, y, 84, 60, 12);
+      p.flat(mix(tint, 22, "#ffffff"), x + 4, y + 4, 76, 52, 9);
+      p.flat(mix(tint, 42, "#ffffff"), x + 6.4, y + 6.4, 71.2, 47.2, 7.4);
     }
   });
 }

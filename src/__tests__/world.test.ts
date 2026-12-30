@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { fit, hold, planOffice, route, type OfficePlan } from "@/components/world/layout";
-import { paintFigure } from "@/components/world/figure";
+import { Box3, Mesh } from "three";
+import { Figure } from "@/components/world/figure";
+import { ACTIONS, LOOP, poseFor } from "@/components/world/pose";
+import { FRAME } from "@/components/world/render";
 import { Office } from "@/components/world/office";
 import { roomsOf } from "@/components/world/rooms";
-import { lookOf } from "@/lib/ui/botLook";
+import { EXTRAS, OUTFITS, SPECIES, botHash, lookOf, type Species } from "@/lib/ui/botLook";
 import { atTheTable, presenceOf } from "@/lib/ui/presence";
 import { marketplaceCatalog } from "@/lib/packs/seed";
 import type { LiveTurn } from "@/stores/presence";
@@ -115,13 +118,53 @@ describe("life in the office", () => {
     expect(after(0, 1)).toEqual(feet({ x: room.seats[0].x + 1, y: room.seats[0].y }));
   });
 
-  it("can draw anybody", () => {
-    for (let i = 0; i < 300; i++)
-      for (const view of ["front", "back", "side"] as const) {
-        const dots = paintFigure(lookOf(`agent ${i}`), { view, step: i % 3 });
-        expect(dots.filter(Boolean).length).toBeGreaterThan(200);
-        expect(dots.every((c) => c === "" || /^#[0-9a-f]{6}$/.test(c))).toBe(true);
-      }
+  it("has one body that every animal, outfit and extra fits, doing anything, inside its picture", () => {
+    const look = (species: Species, n: number) => ({
+      ...lookOf("Muse"),
+      species,
+      coat: n,
+      outfit: OUTFITS[n % OUTFITS.length],
+      extra: EXTRAS[n % EXTRAS.length],
+    });
+    // Everybody once, and every extra on the frog, whose eyes are where a hat would go.
+    const looks = [...SPECIES.map(look), ...EXTRAS.map((_, n) => look("frog", n))];
+    for (const worn of looks) {
+      const figure = new Figure(worn);
+      for (const action of ACTIONS)
+        for (const time of [0, 0.3 * LOOP, 0.7 * LOOP]) {
+          figure.pose(poseFor(action, time));
+          const box = new Box3();
+          figure.root.updateMatrixWorld(true);
+          figure.root.traverseVisible((part) => part instanceof Mesh && box.expandByObject(part));
+          const { min, max } = box;
+          const what = `${worn.species} with ${worn.extra}: ${action}`;
+          expect(min.x > FRAME.left && max.x < FRAME.right, `${what}, ${min.x} to ${max.x}`).toBe(true);
+          expect(min.y > FRAME.bottom && max.y < FRAME.top, `${what}, ${min.y} to ${max.y}`).toBe(true);
+        }
+    }
+  });
+
+  it("gives everybody the animal they always had, and some an elephant", () => {
+    const of = (name: string) => lookOf(name).species;
+    expect(["Muse", "Scout", "Smith", "Bolt", "Notes", "Frame", "Quiz"].map(of)).toEqual([
+      "cat",
+      "fox",
+      "bear",
+      "mouse",
+      "fox",
+      "bear",
+      "rabbit",
+    ]);
+    expect(["Atlas", "Arch", "Drip"].map(of)).toEqual(["elephant", "elephant", "elephant"]);
+    const names = Array.from({ length: 1300 }, (_, i) => `agent ${i}`);
+    const moved = names.filter((name) => of(name) !== SPECIES[botHash(name) % 12]);
+    expect(moved.every((name) => of(name) === "elephant")).toBe(true);
+    expect(moved.length).toBeGreaterThan(50);
+    expect(moved.length).toBeLessThan(160);
+  });
+
+  it("repeats every action without a jump", () => {
+    for (const action of ACTIONS) expect(poseFor(action, LOOP + 1)).toEqual(poseFor(action, 1));
   });
 });
 

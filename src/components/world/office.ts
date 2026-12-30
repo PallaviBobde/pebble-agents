@@ -11,8 +11,8 @@ import {
   type RoomPlan,
   type Spot,
 } from "./layout";
-import { FIRE, PIECES, SCREEN, paintShell, picture } from "./furniture";
-import { cup, drawPerson, type Action } from "./person";
+import { FIRE, INK, PIECES, Pen, SCREEN, drawPiece, mug, paintShell } from "./furniture";
+import { drawPerson, type Action } from "./person";
 
 /** Someone in the office, and what they are up to. The caller keeps `mood` and `table` current. */
 export interface Resident {
@@ -78,7 +78,7 @@ export class Office {
   private readonly people = new Map<string, Person>();
   private readonly colors: Map<string, string>;
   private you?: Body & { beside?: string };
-  private shell?: HTMLCanvasElement;
+  private shell?: { canvas: HTMLCanvasElement; scale: number };
 
   constructor(rooms: OfficeRoom[], options: { you?: Look; wide?: number } = {}) {
     this.plan = planOffice(
@@ -268,20 +268,27 @@ export class Office {
     if (mood === "done") return "cheer";
     if (mood === "oops") return "sad";
     if (p.spot.kind === "coffee") return "drink";
-    return p.spot.kind === "water" ? "water" : "stand";
+    if (p.spot.kind === "water") return "water";
+    return p.spot.sit ? "sit" : "stand";
   }
 
   /** Draw the floor in map pixels; the caller has already moved and scaled the page. */
   draw(g: CanvasRenderingContext2D, time: number, selected?: string) {
-    this.shell ??= paintShell(this.plan, this.colors);
-    g.drawImage(this.shell, 0, 0);
+    const { a, b } = g.getTransform();
+    const scale = Math.hypot(a, b);
+    // Painted again when it would look soft, or is far finer than anyone can see.
+    if (!this.shell || scale > this.shell.scale || scale < this.shell.scale / 3)
+      this.shell = { canvas: paintShell(this.plan, this.colors, scale), scale: Math.ceil(scale) };
+    const { w, h } = this.size;
+    g.imageSmoothingEnabled = true;
+    g.drawImage(this.shell.canvas, 0, 0, w, h);
     // Furthest back first, so whoever is nearer is drawn over them.
     const layers: { y: number; draw: () => void }[] = this.plan.props.map(({ name, x, y }) => {
       const { dx, dy, deep } = PIECES[name];
       return {
         y: (y + deep) * TILE - 4,
         draw: () => {
-          g.drawImage(picture(name), x * TILE + dx, y * TILE + dy);
+          drawPiece(g, name, x, y, scale);
           if (name === "hearth") fire(g, x * TILE + dx + FIRE.x, y * TILE + dy + FIRE.y, time);
         },
       };
@@ -295,7 +302,7 @@ export class Office {
         y: p.desk.y * TILE - 3,
         draw: () => {
           if (on) screen(g, dx + SCREEN.x, dy + SCREEN.y, time + p.seed, p.resident.mood);
-          if (p.mug === "desk") cup(g, dx + 36, dy + 21);
+          if (p.mug === "desk") mug(new Pen(g), dx + 35, dy + 24);
         },
       });
     }
@@ -317,45 +324,65 @@ export class Office {
       g.fill();
     }
     const action = this.action(p);
-    drawPerson(g, p.look, p.x, y, p.face, action, time + p.seed);
-    if (action === "walk" && p.mug === "hand" && p.face !== "up") cup(g, p.x + (p.face === "left" ? -7 : 2), y - 9);
+    const carry = action === "walk" && p.mug === "hand" ? "mug" : undefined;
+    // Turned round from the desk with nothing to do, so a face means free and a back means busy.
+    const away = seated && p.spot === p.desk && !WORKING.has(p.resident.mood);
+    drawPerson(g, p.look, p.x, y, away ? "down" : p.face, action, time + p.seed, carry);
   }
 }
 
 /** Lines of work going by on a screen that is really in use. */
 function screen(g: CanvasRenderingContext2D, x: number, y: number, time: number, mood: Mood) {
+  const { w, h } = SCREEN;
+  g.save();
+  g.beginPath();
+  g.roundRect(x, y, w, h, 1.6);
   g.fillStyle = "#4f8df5";
-  g.fillRect(x, y, SCREEN.w, SCREEN.h);
-  const row = Math.floor(time * (mood === "work" ? 5 : 2));
-  for (let i = 0; i < 4; i++) {
+  g.fill();
+  g.clip();
+  const past = time * (mood === "work" ? 5 : 2);
+  const row = Math.floor(past);
+  for (let i = 0; i < 6; i++) {
     const n = row + i;
-    g.fillStyle = n % 3 ? "#d8e8ff" : "#ffe08a";
-    g.fillRect(x + 1 + (n % 2) * 2, y + 1 + i * 2, 4 + ((n * 7) % 8), 1);
+    g.fillStyle = n % 3 ? "#dcebff" : "#ffe08a";
+    g.beginPath();
+    g.roundRect(x + 1.6 + (n % 2) * 2, y + (i - past + row) * 2.2, 4 + ((n * 7) % 8), 1.1, 0.55);
+    g.fill();
   }
+  g.restore();
 }
 
 /** Flames, sparks and the light they throw on the floor. */
 function fire(g: CanvasRenderingContext2D, x: number, y: number, time: number) {
-  const beat = Math.floor(time * 9);
-  g.fillStyle = `rgb(255 160 70 / ${0.14 + (beat % 3) * 0.03})`;
+  g.fillStyle = `rgb(255 170 90 / ${0.18 + 0.03 * Math.sin(time * 7)})`;
   g.beginPath();
   g.ellipse(x, y + 16, 40, 16, 0, 0, Math.PI * 2);
   g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = 0.7;
   for (const [color, size] of [
-    ["#e8503a", 1],
-    ["#ff9a3d", 0.7],
-    ["#ffe08a", 0.4],
+    ["#ff6b4a", 1],
+    ["#ffa53d", 0.68],
+    ["#ffe27a", 0.38],
   ] as const) {
+    // Each flame leans and stretches in its own time.
+    const lean = Math.sin(time * 5 + size * 9) * 1.6;
+    const tall = (15 + Math.sin(time * 8 + size * 5) * 1.8) * size;
+    const wide = 7.5 * size;
+    g.beginPath();
+    g.moveTo(x - wide, y - 3 * size);
+    g.quadraticCurveTo(x - wide, y - tall * 0.6, x + lean, y - tall);
+    g.quadraticCurveTo(x + wide, y - tall * 0.6, x + wide, y - 3 * size);
+    g.quadraticCurveTo(x, y + 4 * size, x - wide, y - 3 * size);
     g.fillStyle = color;
-    for (let i = -3; i <= 3; i++) {
-      if (Math.abs(i) > 3 * size + 0.5) continue;
-      const tall = Math.max(1, Math.round((13 - Math.abs(i) * 3 + ((beat * 5 + i * 11 + 77) % 5)) * size));
-      g.fillRect(x + i * 2 - 1, y - tall, 2, tall);
-    }
+    g.fill();
+    if (size === 1) g.stroke();
   }
   for (let i = 0; i < 3; i++) {
     const t = (time * 0.7 + i * 0.37) % 1;
     g.fillStyle = `rgb(255 200 110 / ${1 - t})`;
-    g.fillRect(Math.round(x + Math.sin(i * 9 + t * 5) * 7), Math.round(y - 4 - t * 14), 1, 1);
+    g.beginPath();
+    g.arc(x + Math.sin(i * 9 + t * 5) * 7, y - 6 - t * 13, 0.7, 0, Math.PI * 2);
+    g.fill();
   }
 }

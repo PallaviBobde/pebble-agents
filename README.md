@@ -170,7 +170,7 @@ model, prompt, skills (built-in abilities and connected services), and
 is edited in two places.
 
 - **Workbench** — what's live, what ran, what it cost, and what's left to set up
-- **Office** — your team, live, in pixel art. Every pack has a room and they
+- **Office** — your team, live, as cartoon animals. Every pack has a room and they
   share a kitchen. Agents rest, stroll and get coffee when they are free, run
   to their desk when they get work, meet at the table when
   they help each other, raise a hand when they need your OK and nap when
