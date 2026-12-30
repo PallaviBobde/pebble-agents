@@ -7,21 +7,6 @@ import { isDesktop } from "@/lib/platform";
 import { useChannelRuntime } from "@/stores/channelRuntime";
 import { useUpdate } from "@/stores/update";
 
-/** The Pebble Agents mark: an anvil on a plate, with one ember spark. Same silhouette
- *  as the app icon (scripts/make_icon.py). */
-export function ForgeMark({ size = 22 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <rect x="1" y="1" width="22" height="22" rx="4" fill="rgb(var(--primary))" />
-      <path
-        d="M4.3 9.58 8.26 8.7h9.9v2.53h-3.08l-1.32 1.43v1.76l2.2 1.54v1.76H7.6v-1.76l2.2-1.54v-1.76l-1.32-1.21L4.3 10.13z"
-        fill="rgb(var(--on-primary))"
-      />
-      <rect x="16.4" y="4.5" width="2.4" height="2.4" rx="0.3" fill="rgb(var(--accent))" />
-    </svg>
-  );
-}
-
 const Dot = () => <span aria-hidden className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-warn" />;
 
 /** An icon over its name. The icon's plate carries the state, so names stay quiet. */
@@ -53,7 +38,7 @@ export function Rail() {
         data-tauri-drag-region
       >
         {/* On the Mac the window buttons sit here. */}
-        {!isDesktop() && <ForgeMark size={28} />}
+        {!isDesktop() && <img src="/pebble-icon.svg" width={28} height={28} alt="" />}
       </div>
       <nav aria-label="Main" className="flex min-w-0 flex-1 md:flex-col md:gap-1.5" data-tauri-drag-region>
         {sections.map((s) => (

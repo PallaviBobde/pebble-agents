@@ -7,6 +7,8 @@ corner of a white tile. This draws the mark full-bleed at 1024px instead.
 Run:  python3 scripts/make_icon.py && pnpm tauri icon src-tauri/icons/icon.png
 """
 
+import re
+
 from PIL import Image, ImageDraw
 
 CANVAS = 1024
@@ -16,21 +18,11 @@ CANVAS = 1024
 SHAPE = 824
 SS = 2  # supersample factor for edge antialiasing
 
-# The app's own palette (src/styles/globals.css): a warm charcoal plate, the
-# cream ink for the anvil, one ember spark.
+# A warm charcoal plate. The mark on it comes from public/pebble-icon.svg, which
+# the app shows too. docs/index.html (#mark) holds a copy.
 PLATE_TOP = (38, 35, 31)
 PLATE_BOTTOM = (20, 19, 17)
-INK = (236, 231, 222)
-EMBER = (232, 106, 48)
-
-# The anvil silhouette, in percent of the tile: horn to the left, flat face,
-# waist, foot. The same outline, scaled, is the mark in the app and on the
-# website (ForgeMark in Shell.tsx, #mark in docs/index.html).
-ANVIL = [
-    (15, 39), (33, 35), (78, 35), (78, 46.5), (64, 46.5), (58, 53), (58, 61),
-    (68, 68), (68, 76), (30, 76), (30, 68), (40, 61), (40, 53), (34, 47.5), (15, 41.5),
-]
-SPARK = (70, 16, 81, 27)  # left, top, right, bottom
+MARK = "public/pebble-icon.svg"
 
 
 def squircle_mask(size: int, n: float = 5.0) -> Image.Image:
@@ -63,12 +55,33 @@ def gradient(size: int) -> Image.Image:
     return g
 
 
+def outline(d: str) -> list[tuple[float, float]]:
+    """Points along an SVG path made of one M and cubic C segments."""
+    n = [float(v) for v in re.findall(r"-?[\d.]+", d)]
+    p = list(zip(n[::2], n[1::2]))
+    points = []
+    for i in range(0, len(p) - 1, 3):
+        a, b, c, e = p[i : i + 4]
+        for step in range(24):
+            t = step / 24
+            w = ((1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t**3)
+            points.append(tuple(sum(k * q[axis] for k, q in zip(w, (a, b, c, e))) for axis in (0, 1)))
+    return points
+
+
 def draw_mark(img: Image.Image, size: int) -> None:
-    """The anvil and its spark, sized as a fraction of the tile."""
+    """The pebble, its eyes and its small friend, read from the SVG."""
     d = ImageDraw.Draw(img)
     u = size / 100  # one percent of the tile, so all numbers read as percentages
-    d.polygon([(x * u, y * u) for x, y in ANVIL], fill=INK)
-    d.rounded_rectangle([v * u for v in SPARK], radius=1.2 * u, fill=EMBER)
+    with open(MARK) as f:
+        svg = f.read()
+    stones = re.findall(r'<path id="[^"]+" d="([^"]+)" fill="([^"]+)"', svg)
+    eyes = re.findall(r'<ellipse cx="([\d.]+)" cy="([\d.]+)" rx="([\d.]+)" ry="([\d.]+)"', svg)
+    assert len(stones) == 2 and len(eyes) == 2, f"unexpected shapes in {MARK}"
+    for path, fill in stones:
+        d.polygon([(x * u, y * u) for x, y in outline(path)], fill=fill)
+    for x, y, rx, ry in ([float(v) * u for v in eye] for eye in eyes):
+        d.ellipse([x - rx, y - ry, x + rx, y + ry], fill=PLATE_BOTTOM)
 
 
 def build() -> Image.Image:
