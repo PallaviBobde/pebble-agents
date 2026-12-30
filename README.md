@@ -5,7 +5,7 @@
 
 **Pebble Agents is a free, open-source macOS app for running teams of AI agents.** Use them for writing, coding and research. Your packs, chats and keys stay on your machine, and prompts go only to the AI provider you connect, which may charge for usage.
 
-[Download](https://github.com/pebble-agents/pebble-agents/releases/latest) · [Website](https://docs-eta-sooty.vercel.app/) · [Ready-made packs](https://docs-eta-sooty.vercel.app/packs/) · [Contribute](#contributing)
+[Download](https://github.com/pebble-agents/pebble-agents/releases/latest) · [Website](https://pebble-agents.vercel.app/) · [Ready-made packs](https://pebble-agents.vercel.app/packs/) · [Contribute](#contributing)
 
 <p align="center"><img src="docs/images/office.gif" width="600" alt="The Pebble Agents office: pixel-art animal agents at their desks and walking around rooms named after their packs"></p>
 

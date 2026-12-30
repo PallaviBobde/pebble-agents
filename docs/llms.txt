@@ -12,7 +12,7 @@ Pebble Agents groups agents into packs (GAPs, Global Agent Packs), each with its
 
 - [Download](https://github.com/pebble-agents/pebble-agents/releases/latest): the latest macOS release
 - [README](https://github.com/pebble-agents/pebble-agents/blob/main/README.md): features, install steps and the first-launch warning
-- [Ready-made packs](https://docs-eta-sooty.vercel.app/packs/): agent teams for writing, coding, data, research and more
+- [Ready-made packs](https://pebble-agents.vercel.app/packs/): agent teams for writing, coding, data, research and more
 
 ## Contribute
 

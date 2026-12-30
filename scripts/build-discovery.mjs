@@ -2,7 +2,7 @@
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { marketplaceCatalog } from '../src/lib/packs/seed.ts';
-const origin = 'https://docs-eta-sooty.vercel.app';
+const origin = 'https://pebble-agents.vercel.app';
 const repo = 'https://github.com/pebble-agents/pebble-agents';
 const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 assert.equal(escape('<a "x">&'), '&lt;a &quot;x&quot;&gt;&amp;');
