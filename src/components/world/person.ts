@@ -1,92 +1,18 @@
 import type { Look } from "@/lib/ui/botLook";
 import type { Direction } from "./layout";
-import { FIGURE_H, FIGURE_W, OUTLINE, coatOf, paintFigure, type Expression } from "./figure";
+import { poseFor, type Action, type Prop } from "./pose";
+import { FRAME, pictureOf } from "./render";
 
-export type Action =
-  | "stand"
-  | "walk"
-  | "type"
-  | "think"
-  | "talk"
-  | "listen"
-  | "wave"
-  | "raise"
-  | "cheer"
-  | "sad"
-  | "sleep"
-  | "drink"
-  | "water";
+export type { Action };
 
-interface Pose {
-  /** Which foot is up: 0 is neither. */
-  step: number;
-  /** Pixels off the ground. */
-  up: number;
-  arms: number;
-  eyes: Expression["eyes"];
-  mouth: Expression["mouth"];
-}
-
-/** How a body is held, from what it is doing and the time. */
-export function poseFor(action: Action, time: number): Pose {
-  const pose: Pose = { step: 0, up: 0, arms: 0, eyes: time % 3.7 < 0.14 ? "shut" : "open", mouth: "smile" };
-  switch (action) {
-    case "walk": {
-      const beat = Math.floor(time * 8) % 4;
-      return { ...pose, step: [0, 1, 0, 2][beat], up: beat % 2 };
-    }
-    case "type":
-      return { ...pose, up: Math.floor(time * 7) % 3 === 0 ? 1 : 0 };
-    case "talk":
-      return { ...pose, mouth: (Math.floor(time * 7) % 5) % 2 ? "open" : "smile" };
-    case "wave":
-      return { ...pose, arms: 1 };
-    case "raise":
-      return { ...pose, arms: 1, up: time % 1.6 < 0.3 ? 2 : 0 };
-    case "cheer":
-      return { ...pose, arms: 2, up: Math.round(Math.abs(Math.sin(time * 7)) * 6) };
-    case "sad":
-      return { ...pose, mouth: "frown" };
-    case "sleep":
-      return { ...pose, eyes: "shut", up: time % 3 < 1.5 ? 0 : -1 };
-    default:
-      return pose;
-  }
-}
-
-const drawn = new WeakMap<Look, Map<string, HTMLCanvasElement>>();
-
-/** Every frame is painted once, then copied. */
-function sprite(look: Look, expression: Expression): HTMLCanvasElement {
-  let frames = drawn.get(look);
-  if (!frames) drawn.set(look, (frames = new Map()));
-  const key = Object.values(expression).join();
-  let canvas = frames.get(key);
-  if (!canvas) {
-    canvas = document.createElement("canvas");
-    canvas.width = FIGURE_W;
-    canvas.height = FIGURE_H;
-    const g = canvas.getContext("2d")!;
-    paintFigure(look, expression).forEach((color, i) => {
-      if (!color) return;
-      g.fillStyle = color;
-      g.fillRect(i % FIGURE_W, Math.floor(i / FIGURE_W), 1, 1);
-    });
-    frames.set(key, canvas);
-  }
-  return canvas;
-}
-
+/** Map pixels to a figure unit: everybody is about two tiles tall. */
+export const UNIT = 9.4;
+const INK = "#2a2040";
+/** Sideways is only partly turned, so there is always a face to see. */
+const YAW: Record<Direction, number> = { down: 0, right: 1.05, left: -1.05, up: Math.PI };
+/** Limbs move this many times a second, as in a drawn cartoon, so the same few pictures come round again. */
+const DRAWINGS = 18;
 const CONFETTI = ["#ffd93d", "#ff6b6b", "#6bcb77", "#4d96ff", "#f6a6ff"];
-
-export function cup(g: CanvasRenderingContext2D, x: number, y: number) {
-  g.fillStyle = "#f2ede2";
-  g.fillRect(x, y - 4, 5, 4);
-  g.fillStyle = "#4f8df5";
-  g.fillRect(x, y - 2, 5, 1);
-  g.fillStyle = "#cfc8ba";
-  g.fillRect(x + 5, y - 3, 1, 2);
-}
 
 /** Draw somebody with their feet at `x`, `y`, in map pixels. */
 export function drawPerson(
@@ -97,71 +23,95 @@ export function drawPerson(
   face: Direction,
   action: Action,
   time: number,
+  carry?: Prop,
 ) {
+  const { a, b, e, f } = g.getTransform();
+  const scale = Math.hypot(a, b);
+  const [left, top] = [e + a * x, f + a * y];
+  const reach = 60 * scale;
+  // Somebody out of view costs nothing.
+  if (left < -reach || top < -reach || left > g.canvas.width + reach || top > g.canvas.height + reach) return;
   const pose = poseFor(action, time);
-  const top = y - FIGURE_H - pose.up;
-  const left = x - FIGURE_W / 2;
-  g.fillStyle = "rgb(20 22 30 / 0.2)";
-  g.fillRect(x - 6, y - 1, 12, 2);
-  g.fillRect(x - 4, y - 2, 8, 4);
-  // A raised arm goes behind the body, so it grows out of the shoulder.
-  for (let i = 0; i < pose.arms; i++) {
-    const sway = action === "wave" && Math.floor(time * 5) % 2 ? 1 : 0;
-    const ax = left + (i ? 1 - sway : 16 + sway);
-    g.fillStyle = OUTLINE;
-    g.fillRect(ax - 1, top + 9, 5, 15);
-    g.fillStyle = look.color;
-    g.fillRect(ax, top + 14, 3, 9);
-    g.fillStyle = coatOf(look).fur;
-    g.fillRect(ax, top + 10, 3, 4);
-  }
-  const image = sprite(look, {
-    view: face === "up" ? "back" : face === "down" ? "front" : "side",
-    step: pose.step,
-    eyes: pose.eyes,
-    mouth: pose.mouth,
-  });
-  if (face === "left") {
-    g.save();
-    g.translate(x, 0);
-    g.scale(-1, 1);
-    g.drawImage(image, -FIGURE_W / 2, top);
-    g.restore();
-  } else g.drawImage(image, left, top);
+  const limbs = poseFor(action, Math.floor(time * DRAWINGS) / DRAWINGS);
+  if (carry) Object.assign(limbs, { hold: carry, right: [1.1, 0] });
+  const picture = pictureOf(look, limbs, YAW[face], scale * UNIT);
+  if (!picture) return;
 
-  if (action === "drink") cup(g, face === "left" ? left + 2 : left + 11, top + 23);
-  if (action === "water") {
-    g.fillStyle = "#5b8bd0";
-    g.fillRect(left + 12, top + 17, 6, 5);
-    g.fillRect(left + 17, top + 15, 2, 3);
-    g.fillStyle = "#9fd0f5";
-    for (let i = 0; i < 4; i++) g.fillRect(left + 18 + (i % 2), top + 13 - ((time * 9 + i * 3) % 10), 1, 2);
-  }
+  g.save();
+  g.translate(x, y);
+  const high = pose.lift * UNIT;
+  g.fillStyle = "rgb(20 22 30 / 0.2)";
+  g.beginPath();
+  g.ellipse(0, 0, Math.max(4, 8.5 - high * 0.4), 2.8, 0, 0, Math.PI * 2);
+  g.fill();
+
+  g.save();
+  g.translate(0, -high);
+  g.rotate(pose.tilt);
+  g.scale(UNIT * (1 - pose.stretch / 2), UNIT * (1 + pose.stretch));
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(picture, FRAME.left, -FRAME.top, FRAME.right - FRAME.left, FRAME.top - FRAME.bottom);
+  g.restore();
+  effects(g, action, face, time);
+  g.restore();
+}
+
+/** What happens around somebody: the same for everybody. */
+function effects(g: CanvasRenderingContext2D, action: Action, face: Direction, time: number) {
+  const dot = (color: string, x: number, y: number, r: number, outline = 0.7) => {
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fillStyle = color;
+    g.fill();
+    if (!outline) return;
+    g.strokeStyle = INK;
+    g.lineWidth = outline;
+    g.stroke();
+  };
   if (action === "think")
-    for (let i = 0; i < 3; i++) {
-      const lift = Math.floor(time * 4) % 4 === i ? 1 : 0;
-      g.fillStyle = OUTLINE;
-      g.fillRect(x - 6 + i * 4, top - 6 - lift, 4, 4);
-      g.fillStyle = "#fff";
-      g.fillRect(x - 5 + i * 4, top - 5 - lift, 2, 2);
-    }
+    for (let i = 0; i < 3; i++) dot("#ffffff", -5 + i * 5, -36 - 1.5 * Math.max(0, Math.sin(time * 4 - i)), 1.7);
   if (action === "raise") {
-    g.fillStyle = OUTLINE;
-    g.fillRect(x - 3, top - 11, 5, 10);
+    g.beginPath();
+    g.roundRect(-1.7, -45, 3.4, 7, 1.7);
     g.fillStyle = "#ffc53d";
-    g.fillRect(x - 2, top - 10, 3, 5);
-    g.fillRect(x - 2, top - 4, 3, 2);
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 0.8;
+    g.stroke();
+    dot("#ffc53d", 0, -35.6, 1.7, 0.8);
   }
-  if (action === "sad") {
-    g.fillStyle = "#7cc0f5";
-    g.fillRect(left + 15, top + 6 + ((time * 6) % 6), 2, 3);
+  if (action === "sad" && face !== "up") {
+    const fall = (time * 0.7) % 1;
+    g.globalAlpha = 1 - fall;
+    g.beginPath();
+    const [x, y] = [7.2, -20 + fall * 8];
+    g.moveTo(x, y - 2.4);
+    g.quadraticCurveTo(x + 2.4, y + 1.6, x, y + 1.6);
+    g.quadraticCurveTo(x - 2.4, y + 1.6, x, y - 2.4);
+    g.fillStyle = "#63b8f7";
+    g.fill();
+  }
+  if (action === "water") {
+    const side = face === "left" ? -1 : 1;
+    for (let i = 0; i < 4; i++) {
+      const fall = (time * 1.6 + i / 4) % 1;
+      const ahead = face === "left" || face === "right" ? 11 + fall * 2 : 6;
+      g.globalAlpha = 1 - fall;
+      dot("#7cc8fa", side * ahead, -8 + fall * 8, 0.8, 0);
+    }
   }
   if (action === "cheer")
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 14; i++) {
       const t = (time * 0.8 + i * 0.29) % 1;
-      g.fillStyle = CONFETTI[i % CONFETTI.length];
+      g.save();
       g.globalAlpha = 1 - t;
-      g.fillRect(Math.round(x + (((i * 7) % 29) - 14) * (0.4 + t)), Math.round(y - 38 - 10 * t + 34 * t * t), 2, 2);
-      g.globalAlpha = 1;
+      g.translate((((i * 7) % 29) - 14) * (0.5 + t), -38 - 10 * t + 34 * t * t);
+      g.rotate(t * 6 + i);
+      g.fillStyle = CONFETTI[i % CONFETTI.length];
+      g.beginPath();
+      g.roundRect(-1.1, -0.7, 2.2, 1.4, 0.4);
+      g.fill();
+      g.restore();
     }
 }

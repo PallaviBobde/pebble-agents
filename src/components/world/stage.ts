@@ -8,7 +8,7 @@ export interface View {
   frame: (context: CanvasRenderingContext2D, dt: number, time: number, ratio: number) => boolean;
 }
 
-/** Smooth while something travels. A sprite standing still changes only a few times a second. */
+/** Smooth while something travels. A character standing still changes only a few times a second. */
 const MOVING_MS = 1000 / 60;
 const STILL_MS = 1000 / 15;
 

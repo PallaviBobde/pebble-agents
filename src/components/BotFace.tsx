@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import clsx from "clsx";
 import { lookOf } from "@/lib/ui/botLook";
-import { perform, portrait, type Act } from "./world/buddies";
+import type { Act } from "./world/buddies";
+import { canDraw } from "./world/stage";
 
 /** At this size and up a face is alive; below it, movement would only be noise. */
 const LIVE_SIZE = 34;
@@ -14,11 +15,25 @@ function useCharacter(name: string, kind: "face" | "body", act: Partial<Act>, li
     now.current = act;
   });
   useEffect(() => {
-    if (!canvas.current) return;
-    if (!live) return portrait(canvas.current, name);
-    const show = perform(canvas.current, name, kind, () => ({ mood: "idle", ...now.current }));
-    stage.current = show;
-    return show?.stop;
+    const el = canvas.current;
+    if (!el || !canDraw()) return;
+    let stop: (() => void) | undefined;
+    let gone = false;
+    // The 3D engine is big, so it loads with the first character. Without it names remain.
+    import("./world/buddies").then(
+      ({ perform, portrait }) => {
+        if (gone) return;
+        if (!live) return portrait(el, name);
+        const show = perform(el, name, kind, () => ({ mood: "idle", ...now.current }));
+        stage.current = show;
+        stop = show.stop;
+      },
+      () => undefined,
+    );
+    return () => {
+      gone = true;
+      stop?.();
+    };
   }, [name, kind, live]);
   return { canvas, poke: () => stage.current?.poke() };
 }

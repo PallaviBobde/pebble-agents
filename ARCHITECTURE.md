@@ -76,12 +76,21 @@ cases.
 engine reports to it (`trackTurn`) and so does the approval gate (`whileWaiting`); nothing
 in it is invented. `lib/ui/presence.ts` turns that into a mood and a speech bubble.
 
-`components/world/` draws it as pixel art on plain 2D canvases. `layout.ts` is the floor plan,
-a grid of tiles with paths between them; `office.ts` is everyone's behaviour; `figure.ts`
-paints an animal colleague from the `Look` their name gives them, and `person.ts` poses them;
-`furniture.ts` is the rest of the office. `stage.ts` is one clock for every canvas: it draws
-only what is on screen, slows down when nobody is walking and holds still under reduced
-motion. Without a canvas, names and buttons remain.
+`components/world/` draws it on plain 2D canvases. `layout.ts` is the floor plan, a grid of
+tiles with paths between them; `office.ts` is everyone's behaviour; `furniture.ts` draws
+the office around them in the same style, at the size it is shown. `stage.ts` is one clock for every canvas: it draws only what is
+on screen, slows down when nobody is walking and holds still under reduced motion.
+
+Everybody is one cartoon body, `figure.ts`, dressed from the `Look` their name gives them:
+
+- `animals.ts`: what makes a species itself (coats, ears, markings, tail). A new animal is one entry.
+- `treats.ts`: the favourite thing each of them carries.
+- `clothes.ts`: outfits and extras, which fit every animal.
+- `pose.ts`: every action, as numbers for the shared body. A new action works for everybody.
+- `render.ts`: three.js turns a figure in a pose into a picture. One WebGL context serves the
+  whole app and pictures are kept for reuse; `person.ts` draws them on the 2D canvases.
+
+three.js loads with the first character. Without a canvas or WebGL, names and buttons remain.
 
 Schedules and phone bots run in the app's page, so `backgroundThrottling` is `disabled` in
 `tauri.conf.json`: macOS otherwise suspends the page seconds after its window is hidden.
