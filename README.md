@@ -7,7 +7,7 @@
 
 [Download](https://github.com/pebble-agents/pebble-agents/releases/latest) · [Website](https://pebble-agents.vercel.app/) · [Ready-made packs](https://pebble-agents.vercel.app/packs/) · [Contribute](#contributing)
 
-<p align="center"><img src="docs/images/office.gif" width="600" alt="The Pebble Agents office: pixel-art animal agents at their desks and walking around rooms named after their packs"></p>
+<p align="center"><img src="docs/images/office.gif" width="600" alt="The Pebble Agents office: cartoon animal agents at their desks and walking around rooms named after their packs"></p>
 
 Chat with a whole pack to coordinate agents, or open an agent for a direct conversation. Start with **Content Studio**, **Dev Crew**, **Data Lab** or **Study Room**, then customize their skills and knowledge. Connect Telegram or Discord to reach a pack from your phone while Pebble Agents is running.
 
@@ -42,7 +42,7 @@ round-trips to a single `.gap` file.
 Pebble Agents is built with React, TypeScript and Rust. For most UI work you don't need
 Rust: `pnpm install`, then `pnpm dev` opens it in your browser.
 
-- **[Beginner](https://github.com/pebble-agents/pebble-agents/labels/good%20first%20issue):** docs, pixel art and small features
+- **[Beginner](https://github.com/pebble-agents/pebble-agents/labels/good%20first%20issue):** docs, artwork and small features
 - **[Intermediate](https://github.com/pebble-agents/pebble-agents/labels/intermediate):** new packs, accessibility, translations and notifications
 - **[Advanced](https://github.com/pebble-agents/pebble-agents/labels/advanced):** Linux and Windows support, Slack, on-device voice input
 

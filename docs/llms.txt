@@ -18,6 +18,6 @@ Pebble Agents groups agents into packs (GAPs, Global Agent Packs), each with its
 
 - [Contributor guide](https://github.com/pebble-agents/pebble-agents/blob/main/CONTRIBUTING.md): setup, checks and pull requests
 - [Architecture](https://github.com/pebble-agents/pebble-agents/blob/main/ARCHITECTURE.md): modules, boundaries and how a turn runs
-- [Beginner issues](https://github.com/pebble-agents/pebble-agents/labels/good%20first%20issue): small, clear tasks, including docs and pixel art
+- [Beginner issues](https://github.com/pebble-agents/pebble-agents/labels/good%20first%20issue): small, clear tasks, including docs and artwork
 - [Intermediate issues](https://github.com/pebble-agents/pebble-agents/labels/intermediate): medium-sized features
 - [Advanced issues](https://github.com/pebble-agents/pebble-agents/labels/advanced): larger work such as Linux, Windows and Slack support
