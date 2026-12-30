@@ -11,7 +11,7 @@ import type { ClientTool, ToolContext } from "./types";
 
 type ConnectorTool = (token: string) => ClientTool;
 
-const GITHUB_HEADERS = { Accept: "application/vnd.github+json", "User-Agent": "Forge" };
+const GITHUB_HEADERS = { Accept: "application/vnd.github+json", "User-Agent": "Pebble-Agents" };
 const notionHeaders = (token: string) => ({
   Authorization: `Bearer ${token}`,
   "Notion-Version": "2022-06-28",

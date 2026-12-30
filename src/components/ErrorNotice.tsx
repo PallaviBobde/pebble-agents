@@ -33,7 +33,8 @@ export function ErrorNotice() {
     >
       <p className="text-sm font-medium text-warn">That didn’t work.</p>
       <p className="mt-1 text-sm text-ink-2">
-        Forge is still running, so you can try again. If it keeps happening, export the logs from Settings → Data.
+        Pebble Agents is still running, so you can try again. If it keeps happening, export the logs from Settings →
+        Data.
       </p>
       <p className="mt-2 line-clamp-3 break-words font-mono text-xs text-ink-3">{message}</p>
       <button className="btn-outline mt-3" onClick={() => setMessage("")}>

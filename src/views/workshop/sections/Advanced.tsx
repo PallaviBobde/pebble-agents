@@ -84,7 +84,7 @@ export function AdvancedSection({ gap }: { gap: Gap }) {
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(encodeShareCode(gap));
-                notify("Share code copied", "Paste it into another Forge install to import this pack.");
+                notify("Share code copied", "Paste it into another Pebble Agents install to import this pack.");
               } catch {
                 notify("Couldn’t copy the code", "You can export the pack as a file instead.");
               }

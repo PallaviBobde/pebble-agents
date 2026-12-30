@@ -1,5 +1,5 @@
 /**
- * Lightweight, dependency-free knowledge retrieval. Forge keeps RAG local and
+ * Lightweight, dependency-free knowledge retrieval. Pebble Agents keeps RAG local and
  * simple: documents are chunked, scored against the query with a TF-style
  * keyword overlap, and the top chunks are injected into the system prompt.
  *

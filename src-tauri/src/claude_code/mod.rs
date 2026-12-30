@@ -42,7 +42,7 @@ pub struct ClaudeCodeInfo {
     pub path: String,
 }
 
-/// Run ids name temp files and folders, so only the shape Forge makes is accepted.
+/// Run ids name temp files and folders, so only the shape Pebble Agents makes is accepted.
 fn check_run_id(id: &str) -> Result<(), String> {
     if id.len() == 10
         && id
@@ -122,7 +122,7 @@ enum InstallEvent {
 }
 
 /// Install the Claude Code CLI from inside the app — the last mile of the
-/// in-built bridge, so the user never leaves Forge. Tries the official native
+/// in-built bridge, so the user never leaves Pebble Agents. Tries the official native
 /// installer first (no Node required), then falls back to npm. Progress lines
 /// stream to the webview as `cc://install` events; the final event carries a
 /// fresh detect result.
@@ -277,7 +277,7 @@ mod smoke_tests {
     use std::process::Stdio;
 
     /// Live smoke test for the exact spawn path `claude_code_run` uses: the
-    /// login-shell environment, the home working directory, and Forge's real
+    /// login-shell environment, the home working directory, and Pebble Agents' real
     /// argument list. Proves an agent turn can authenticate off the CLI's own
     /// session — no token, no API key.
     ///

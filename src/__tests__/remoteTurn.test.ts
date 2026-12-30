@@ -57,7 +57,7 @@ describe("buildCliBridgeTools", () => {
   it("bridges only what the CLI lacks natively", () => {
     const { defs, executors } = buildCliBridgeTools(agent);
     const names = Object.keys(executors).sort();
-    // read_record is needed beside the CLI's own Read: it reads Forge's record, not the disk.
+    // read_record is needed beside the CLI's own Read: it reads Pebble Agents' record, not the disk.
     expect(names).toEqual([
       "click",
       "press_key",

@@ -46,12 +46,12 @@ a { color: inherit; }
 .nav { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid transparent; transition: border-color .2s; }
 .nav.stuck { border-bottom-color: var(--border); }
 .nav .wrap { display: flex; align-items: center; gap: 28px; height: 60px; }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; text-decoration: none; letter-spacing: -.01em; }
+.brand { display: flex; white-space: nowrap; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; text-decoration: none; letter-spacing: -.01em; }
 .nav-links { display: flex; gap: 24px; margin-left: 8px; }
 .nav-links a { color: var(--ink-2); text-decoration: none; font-size: 14px; }
 .nav-links a:hover { color: var(--ink); }
 .nav-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
-@media (max-width: 720px) { .nav-links, .nav-gh { display: none; } }
+@media (max-width: 720px) { .nav-links, .nav .nav-gh { display: none; } }
 
 /* ----------------------------- Buttons --------------------------- */
 .btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 5px; font: 500 14px/1 var(--sans); text-decoration: none; border: 1px solid var(--border); color: var(--ink); background: var(--surface); transition: border-color .15s, background .15s, transform .15s; white-space: nowrap; }

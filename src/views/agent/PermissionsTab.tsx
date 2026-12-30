@@ -44,7 +44,7 @@ export function PermissionsTab({ agent }: { agent: Agent }) {
             return;
           }
           if (!isDesktop()) {
-            setError("Open the Forge desktop app to connect your GitHub token.");
+            setError("Open the Pebble Agents desktop app to connect your GitHub token.");
             return;
           }
           setBusy(true);

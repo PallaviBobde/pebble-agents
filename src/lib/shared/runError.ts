@@ -36,13 +36,13 @@ export function recoveryMessage(kind: ErrorKind): string {
     case "auth":
       return "Your connection needs attention. Reconnect, then try again.";
     case "network":
-      return "Forge lost its connection. Check your internet and try again.";
+      return "Pebble Agents lost its connection. Check your internet and try again.";
     case "timeout":
       return "The reply took too long. Try again when you’re ready.";
     case "rate_limit":
       return "Your connection is busy or at its usage limit. Wait a little, then try again.";
     case "malformed":
-      return "Forge couldn’t read the response. Try again.";
+      return "Pebble Agents couldn’t read the response. Try again.";
     case "cancelled":
       return "You stopped this reply.";
     case "other":

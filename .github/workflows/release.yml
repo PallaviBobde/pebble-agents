@@ -1,9 +1,9 @@
-# Ship a release — installed copies of Forge offer it as an in-app update:
+# Ship a release — installed copies of Pebble Agents offer it as an in-app update:
 #
 #   pnpm release            (patch: 1.0.0 → 1.0.1; or pnpm release minor)
 #
 # Builds a universal (Intel + Apple Silicon) bundle and attaches it to a
-# GitHub Release, so installing Forge is "download, drag, open" for someone
+# GitHub Release, so installing Pebble Agents is "download, drag, open" for someone
 # who does not have Node, pnpm or Rust and never will. The release also
 # carries a signed update archive and latest.json, which is what the app's
 # updater reads (plugins.updater in tauri.conf.json).
@@ -71,7 +71,7 @@ jobs:
           # shouldn't need one.
           args: --target universal-apple-darwin --config '{"bundle":{"createUpdaterArtifacts":true}}'
           tagName: ${{ github.ref_name }}
-          releaseName: Forge ${{ github.ref_name }}
+          releaseName: Pebble Agents ${{ github.ref_name }}
           releaseDraft: false
           # latest.json is the update feed installed apps poll.
           includeUpdaterJson: true

@@ -1,7 +1,7 @@
 /** Turning a model's Markdown into a message anyone can read in a chat app. */
 
 /** What stands in for code: the owner's phone is no place to read it. */
-const LEFT_OUT = "(I left the technical part out. You can see it in Forge on your Mac.)";
+const LEFT_OUT = "(I left the technical part out. You can see it in Pebble Agents on your Mac.)";
 
 /** The owner asked to see code itself ("show me the code"), not for something made with it. */
 export const wantsCode = (message: string) =>

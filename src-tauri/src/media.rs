@@ -1,7 +1,7 @@
 //! Images and short videos made on this Mac with stable-diffusion.cpp.
 //!
 //! The engine and every model file are pinned by SHA-256: nothing is used until
-//! its hash matches. Files live in Forge's own folder, and each run is its own
+//! its hash matches. Files live in Pebble Agents' own folder, and each run is its own
 //! process, so the memory is free again as soon as the result exists.
 use base64::Engine;
 use serde_json::{json, Value};
@@ -162,7 +162,7 @@ fn finish(mut cmd: Command, tracked: &Tracked, limit: Duration) -> Result<bool, 
             return Err(if tracked.cancelled() {
                 "Stopped."
             } else {
-                "It took too long, so Forge stopped it."
+                "It took too long, so Pebble Agents stopped it."
             }
             .into());
         }
@@ -194,7 +194,7 @@ fn fetch(dir: &Path, file: &File, tracked: &Tracked) -> Result<PathBuf, String> 
     let hash = output("/usr/bin/shasum", &["-a", "256", path])?;
     if hash.split_whitespace().next() != Some(file.3) {
         let _ = std::fs::remove_file(&part);
-        return Err("The downloaded file was damaged or changed, so Forge deleted it. Try again.".into());
+        return Err("The downloaded file was damaged or changed, so Pebble Agents deleted it. Try again.".into());
     }
     std::fs::rename(&part, &done).map_err(|e| e.to_string())?;
     Ok(done)
@@ -226,7 +226,7 @@ fn install_engine(dir: &Path, tracked: &Tracked) -> Result<(), String> {
         .status();
     let _ = std::fs::remove_file(&zip);
     if !ok.is_ok_and(|s| s.success()) {
-        return Err("Forge couldn’t unpack the image engine. Try again.".into());
+        return Err("Pebble Agents couldn’t unpack the image engine. Try again.".into());
     }
     let bin = find(&unpacked, "sd-cli").ok_or("The image engine is incomplete.")?;
     let _ = std::fs::remove_dir_all(dir.join("engine"));
@@ -314,7 +314,7 @@ fn request(dir: &Path, op: &str, id: &str, prompt: &str, tracked: &Tracked) -> R
     let model = CATALOG.iter().find(|m| m.id == id).ok_or("Unknown model")?;
     let _guard = LOCK
         .try_lock()
-        .map_err(|_| "Forge is still busy with another image or video. Try again when it finishes.")?;
+        .map_err(|_| "Pebble Agents is still busy with another image or video. Try again when it finishes.")?;
     match op {
         "pull" if !fits(model) => Err("There isn’t enough free space or memory for this model.".into()),
         "pull" => {

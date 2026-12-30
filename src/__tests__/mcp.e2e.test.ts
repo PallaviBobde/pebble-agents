@@ -9,7 +9,7 @@ import type { McpServer } from "@/types/domain";
 /**
  * End-to-end MCP: a real stdio server process speaking real JSON-RPC, started
  * from the exact config `buildMcpConfig` hands the CLI. This does not use a
- * model, and it is the one place Forge's config shape meets a server that has
+ * model, and it is the one place Pebble Agents' config shape meets a server that has
  * to accept it.
  */
 
@@ -70,7 +70,7 @@ function startServer(cmd: string, args: string[]): Promise<Rpc> {
 }
 
 describe("MCP end to end", () => {
-  it("the config Forge writes starts a real server that answers initialize and tools/list", async () => {
+  it("the config Pebble Agents writes starts a real server that answers initialize and tools/list", async () => {
     const dir = mkdtempSync(join(tmpdir(), "mcp-"));
     const script = join(dir, "server.mjs");
     writeFileSync(script, SERVER);

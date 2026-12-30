@@ -1,7 +1,7 @@
 # Architecture
 
-Forge is one process with two halves: a Rust shell that touches the machine, and a
-React webview that holds the product. There is no Forge server.
+Pebble Agents is one process with two halves: a Rust shell that touches the machine, and a
+React webview that holds the product. There is no Pebble Agents server.
 
 ## High level
 
@@ -42,7 +42,7 @@ enforces this, so a violation fails `pnpm lint`.
 | 4 | `lib/knowledge` | Documents: text extraction, embeddings, retrieval. |
 | 4 | `lib/ui` | View logic without React: labels, drafts, routes, run grouping. |
 | 5 | `lib/tools` | What an agent can do. One file per skill, one registry. |
-| 6 | `lib/cli` | Claude Code and Codex: starting a run, serving it Forge's tools. |
+| 6 | `lib/cli` | Claude Code and Codex: starting a run, serving it Pebble Agents' tools. |
 | 7 | `lib/engine` | A turn from message to recorded result. |
 | 8 | `lib/channelRuntime` | Phone bots: pairing, commands, queueing, phone approvals. |
 | 9 | `lib/routines` | Scheduled turns. |
@@ -66,7 +66,7 @@ cases.
 4. The agent's runtime serves it:
    - `modelTurn.ts` for the Claude API or a library model. `loop.ts` drives the tool
      loop and knows neither; it is given `complete`, `execute` and `record`.
-   - `cliTurn.ts` for Claude Code or Codex, which run their own loop and call Forge's
+   - `cliTurn.ts` for Claude Code or Codex, which run their own loop and call Pebble Agents'
      tools through the bridge.
 5. All of them return the same `AgentTurnResult` (`engine/types.ts`).
 

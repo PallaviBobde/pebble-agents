@@ -39,7 +39,7 @@ export type ToolInput = Record<string, unknown>;
 
 export type Executor = (input: ToolInput, ctx: ToolContext) => Promise<ToolOutput>;
 
-/** A tool Forge runs itself: its API definition plus the code behind it. */
+/** A tool Pebble Agents runs itself: its API definition plus the code behind it. */
 export interface ClientTool {
   def: ToolDef;
   run: Executor;

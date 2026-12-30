@@ -44,7 +44,7 @@ export async function saveTextFile(
 
 export const saveVideo = (blob: Blob) => saveMedia(blob, "mp4");
 export async function saveMedia(blob: Blob, ext: "mp4" | "webm" | "png" | "jpeg" | "webp") {
-  const defaultPath = "forge-output." + ext;
+  const defaultPath = "pebble-agents-output." + ext;
   if (isDesktop()) {
     const { save } = await import("@tauri-apps/plugin-dialog");
     const path = await save({ defaultPath, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });

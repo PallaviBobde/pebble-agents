@@ -12,7 +12,7 @@ describe("app onboarding → workspace (end to end)", () => {
     const user = userEvent.setup();
     render(<App />);
 
-    expect(screen.getByText(/Welcome to Forge/i)).toBeInTheDocument();
+    expect(screen.getByText(/Welcome to Pebble Agents/i)).toBeInTheDocument();
     await user.type(screen.getByPlaceholderText("Ada"), "Grace");
     await user.click(screen.getByRole("button", { name: /Meet the team/i }));
 

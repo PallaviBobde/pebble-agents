@@ -168,7 +168,7 @@ export function GapsView() {
           <input ref={fileRef} type="file" accept=".gap,.json" hidden onChange={onImport} />
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4">
-              <p className="text-sm text-ink-2">Have a Forge pack file?</p>
+              <p className="text-sm text-ink-2">Have a Pebble Agents pack file?</p>
               <Button icon="upload" onClick={() => fileRef.current?.click()} disabled={importing}>
                 {importing ? "Importing…" : "Choose file"}
               </Button>
@@ -185,7 +185,7 @@ export function GapsView() {
                 }
               }}
             >
-              <Field label="Or paste a Forge share code">
+              <Field label="Or paste a Pebble Agents share code">
                 <textarea
                   className="input min-h-24 resize-y"
                   value={code}

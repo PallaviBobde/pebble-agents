@@ -48,7 +48,7 @@ export async function runCli(
       system:
         codex && executors.search_files
           ? system +
-            "\nFor local files use the Forge tools. Start with search_files under ~/Desktop, ~/Documents or ~/Downloads as appropriate. Use the returned absolute paths. The CLI working directory is temporary."
+            "\nFor local files use the Pebble Agents tools (the 'forge' MCP server). Start with search_files under ~/Desktop, ~/Documents or ~/Downloads as appropriate. Use the returned absolute paths. The CLI working directory is temporary."
           : system,
       prompt: catchUp(history, agent.id, !!resume) + userText,
       resume,

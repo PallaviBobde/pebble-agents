@@ -14,8 +14,8 @@ const APP_VERSION = __APP_VERSION__;
 
 const TITLES: Record<string, [title: string, subtitle: string]> = {
   connection: ["Connection", "Choose how your assistants reply."],
-  appearance: ["Appearance", "Your name and how Forge looks."],
-  data: ["Your data", "Back up, move or reset what Forge keeps on this device."],
+  appearance: ["Appearance", "Your name and how Pebble Agents looks."],
+  data: ["Your data", "Back up, move or reset what Pebble Agents keeps on this device."],
 };
 
 export function SettingsView() {
@@ -56,7 +56,7 @@ export function SettingsView() {
         )}
         {tab === "appearance" && <AppearanceSection />}
         {tab === "data" && <DataSection />}
-        <p className="text-center text-xs text-ink-3">Forge {APP_VERSION} · Saved on this device</p>
+        <p className="text-center text-xs text-ink-3">Pebble Agents {APP_VERSION} · Saved on this device</p>
       </PageBody>
     </div>
   );

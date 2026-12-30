@@ -116,7 +116,7 @@ export function RuntimeSection() {
         <div className="order-last col-span-full space-y-2 rounded-xl border border-border p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[13px] text-ink-2">
-              The Claude Code CLI isn&apos;t on this machine. Forge can install it for you.
+              The Claude Code CLI isn&apos;t on this machine. Pebble Agents can install it for you.
             </span>
             <Button variant="primary" onClick={() => void install()} disabled={installing}>
               {installing ? "Installing…" : "Install Claude Code"}

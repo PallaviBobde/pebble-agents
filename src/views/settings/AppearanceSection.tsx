@@ -25,7 +25,7 @@ export function AppearanceSection() {
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <Card>
-        <CardHeader title="Theme" hint="Choose a look for Forge. System follows your device setting." />
+        <CardHeader title="Theme" hint="Choose a look for Pebble Agents. System follows your device setting." />
         <fieldset aria-label="Theme" className="grid grid-cols-3 gap-2 sm:gap-3">
           {THEMES.map((option) => (
             <label key={option.id} className="relative block min-w-0 cursor-pointer">

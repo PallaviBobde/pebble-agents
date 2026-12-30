@@ -1,23 +1,23 @@
-# Forge
+# Pebble Agents
 
-> Forge is a free, open-source (MIT) macOS app for running teams of AI agents. It is local-first: packs, chats and keys stay on the user's machine, and there is no Forge account or Forge server. Prompts go to the AI provider the user connects.
+> Pebble Agents is a free, open-source (MIT) macOS app for running teams of AI agents. It is local-first: packs, chats and keys stay on the user's machine, and there is no account and no hosted server. Prompts go to the AI provider the user connects.
 
-Forge groups agents into packs (GAPs, Global Agent Packs), each with its own skills, knowledge and settings. A pack can be shared as a single `.gap` file. Agents can run on the Claude API, the local Claude Code CLI or the Codex CLI, and can be reached from Telegram or Discord while Forge is running.
+Pebble Agents groups agents into packs (GAPs, Global Agent Packs), each with its own skills, knowledge and settings. A pack can be shared as a single `.gap` file. Agents can run on the Claude API, the local Claude Code CLI or the Codex CLI, and can be reached from Telegram or Discord while Pebble Agents is running.
 
 - Built with: Tauri 2 (Rust), React 19, TypeScript, Vite, Tailwind, Zustand
 - Platform: macOS. Linux and Windows are open issues, not supported releases.
 - Status: early project, looking for contributors
 
-## Use Forge
+## Use Pebble Agents
 
-- [Download](https://github.com/gagan-baghel/forge/releases/latest): the latest macOS release
-- [README](https://github.com/gagan-baghel/forge/blob/main/README.md): features, install steps and the first-launch warning
+- [Download](https://github.com/pebble-agents/pebble-agents/releases/latest): the latest macOS release
+- [README](https://github.com/pebble-agents/pebble-agents/blob/main/README.md): features, install steps and the first-launch warning
 - [Ready-made packs](https://docs-eta-sooty.vercel.app/packs/): agent teams for writing, coding, data, research and more
 
 ## Contribute
 
-- [Contributor guide](https://github.com/gagan-baghel/forge/blob/main/CONTRIBUTING.md): setup, checks and pull requests
-- [Architecture](https://github.com/gagan-baghel/forge/blob/main/ARCHITECTURE.md): modules, boundaries and how a turn runs
-- [Beginner issues](https://github.com/gagan-baghel/forge/labels/good%20first%20issue): small, clear tasks, including docs and pixel art
-- [Intermediate issues](https://github.com/gagan-baghel/forge/labels/intermediate): medium-sized features
-- [Advanced issues](https://github.com/gagan-baghel/forge/labels/advanced): larger work such as Linux, Windows and Slack support
+- [Contributor guide](https://github.com/pebble-agents/pebble-agents/blob/main/CONTRIBUTING.md): setup, checks and pull requests
+- [Architecture](https://github.com/pebble-agents/pebble-agents/blob/main/ARCHITECTURE.md): modules, boundaries and how a turn runs
+- [Beginner issues](https://github.com/pebble-agents/pebble-agents/labels/good%20first%20issue): small, clear tasks, including docs and pixel art
+- [Intermediate issues](https://github.com/pebble-agents/pebble-agents/labels/intermediate): medium-sized features
+- [Advanced issues](https://github.com/pebble-agents/pebble-agents/labels/advanced): larger work such as Linux, Windows and Slack support

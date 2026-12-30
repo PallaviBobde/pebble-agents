@@ -52,7 +52,7 @@ pub fn run() {
         // Self-update from GitHub Releases: signed builds only (see tauri.conf.json).
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        // Links in answers open in the user's browser, never inside Forge's window.
+        // Links in answers open in the user's browser, never inside Pebble Agents' window.
         .plugin(tauri_plugin_opener::init())
         .manage(PtyState::default())
         .manage(ClaudeCodeState::default())
@@ -119,7 +119,7 @@ pub fn run() {
             e2e::e2e_report,
         ])
         .build(tauri::generate_context!())
-        .expect("error while building Forge")
+        .expect("error while building Pebble Agents")
         .run(|app, event| {
             // Dock icon click after the window was hidden: bring it back.
             #[cfg(target_os = "macos")]

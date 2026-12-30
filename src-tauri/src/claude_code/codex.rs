@@ -1,5 +1,5 @@
 //! Codex CLI turns use the user's ChatGPT login and an empty working directory.
-//! Local actions use the same per-agent Forge tools and approval flow as API turns.
+//! Local actions use the same per-agent Pebble Agents tools and approval flow as API turns.
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -102,17 +102,17 @@ pub fn codex_cli_run(
     let tools = bridge_tools.unwrap_or_default();
     if !tools.is_empty() {
         if !bridge.available() {
-            return Err("Forge tool bridge is unavailable. Restart Forge and try again.".into());
+            return Err("Pebble Agents tool bridge is unavailable. Restart Pebble Agents and try again.".into());
         }
-        // Forge supplies only the enabled client executors. No native Codex
-        // shell is needed and every machine action uses Forge's approval path.
+        // Pebble Agents supplies only the enabled client executors. No native Codex
+        // shell is needed and every machine action uses Pebble Agents' approval path.
         cmd.args([
             "-c",
             "mcp_servers.forge.required=true",
             "-c",
             "mcp_servers.forge.tool_timeout_sec=1200",
             // Codex refuses tool calls it would have to ask about, and exec mode
-            // cannot ask. Forge's own approval gate decides instead.
+            // cannot ask. Pebble Agents' own approval gate decides instead.
             "-c",
             "mcp_servers.forge.default_tools_approval_mode=\"approve\"",
         ]);

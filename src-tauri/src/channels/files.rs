@@ -81,12 +81,12 @@ fn safe_file_name(name: &str) -> String {
     }
 }
 
-/// Where inbound attachments land: `~/Downloads/Forge`.
+/// Where inbound attachments land: `~/Downloads/Pebble Agents`.
 fn inbox_dir() -> Result<std::path::PathBuf, String> {
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
         .ok_or("no home directory")?;
-    let dir = std::path::PathBuf::from(home).join("Downloads").join("Forge");
+    let dir = std::path::PathBuf::from(home).join("Downloads").join("Pebble Agents");
     std::fs::create_dir_all(&dir).map_err(|e| format!("can't create {}: {e}", dir.display()))?;
     Ok(dir)
 }
@@ -107,7 +107,7 @@ fn unique_path(dir: &std::path::Path, name: &str) -> std::path::PathBuf {
         .unwrap()
 }
 
-/// Download an inbound attachment into `~/Downloads/Forge` and return its path.
+/// Download an inbound attachment into `~/Downloads/Pebble Agents` and return its path.
 /// Called by the frontend only after the sender has been authorised.
 #[tauri::command]
 pub async fn channel_fetch_file(

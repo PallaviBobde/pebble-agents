@@ -68,7 +68,7 @@ function compile(cron: string): Compiled | null {
   return result;
 }
 
-/** Is this a cron expression Forge can run? */
+/** Is this a cron expression Pebble Agents can run? */
 export function isValidCron(cron: string): boolean {
   return compile(cron) !== null;
 }

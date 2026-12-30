@@ -47,7 +47,7 @@ function channelBrief(channel: ChannelRef): string {
 function restrictedBrief(agentId: string): string {
   const grant = useGitHubPermissions.getState().grants[agentId];
   return grant
-    ? `\n\nYour assigned GitHub repository is ${grant.repository}. Its approved base is ${grant.base}. Ask for the existing source branch if missing. Use only the tools Forge supplies. Never claim an action succeeded without a tool receipt.`
+    ? `\n\nYour assigned GitHub repository is ${grant.repository}. Its approved base is ${grant.base}. Ask for the existing source branch if missing. Use only the tools Pebble Agents supplies. Never claim an action succeeded without a tool receipt.`
     : "\n\nYou have no GitHub permissions yet. Direct the user to Customize → Permissions.";
 }
 

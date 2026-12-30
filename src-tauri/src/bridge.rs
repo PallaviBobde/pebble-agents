@@ -1,4 +1,4 @@
-//! Forge tool bridge: a tiny MCP server on 127.0.0.1 that hands Forge's own
+//! Pebble Agents tool bridge: a tiny MCP server on 127.0.0.1 that hands Pebble Agents' own
 //! tools — and its approval gate — to the Claude Code CLI.
 //!
 //! Without it the CLI runtime was a second-class citizen: it could not use an
@@ -291,7 +291,7 @@ fn forward_call(run_id: &str, name: String, args: Value, inner: &Arc<Inner>, emi
             &json!({ "behavior": "deny", "message": "Nobody answered the approval in time." }).to_string(),
             false,
         ),
-        Err(_) => text_result("Forge did not answer this tool call in time.", true),
+        Err(_) => text_result("Pebble Agents did not answer this tool call in time.", true),
     }
 }
 
@@ -465,7 +465,7 @@ mod tests {
 
     /// Drives the real `claude` CLI against the real bridge server: the CLI
     /// must route its Bash permission through `permission_prompt` and call a
-    /// Forge tool over MCP. Spends a little subscription usage, so opt-in:
+    /// Pebble Agents tool over MCP. Spends a little subscription usage, so opt-in:
     ///     cargo test bridge -- --ignored --nocapture
     #[test]
     #[ignore]
@@ -514,11 +514,11 @@ mod tests {
         let names = calls.lock().unwrap().clone();
         assert!(
             names.iter().any(|n| n == PERMISSION_TOOL),
-            "no permission prompt reached Forge: {names:?}\n{stdout}"
+            "no permission prompt reached Pebble Agents: {names:?}\n{stdout}"
         );
         assert!(
             names.iter().any(|n| n == "remember"),
-            "Forge tool never called: {names:?}\n{stdout}"
+            "Pebble Agents tool never called: {names:?}\n{stdout}"
         );
         assert!(marker.exists(), "approved command did not run\n{stdout}");
         let _ = std::fs::remove_file(&marker);

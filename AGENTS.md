@@ -1,6 +1,6 @@
 # Guide for AI coding agents
 
-Forge is a local-first macOS app for running teams of AI agents. Tauri 2 (Rust)
+Pebble Agents is a local-first macOS app for running teams of AI agents. Tauri 2 (Rust)
 shell in `src-tauri/`, React 19 + TypeScript UI in `src/`.
 
 - Read [ARCHITECTURE.md](ARCHITECTURE.md) before changing how modules depend on each other.

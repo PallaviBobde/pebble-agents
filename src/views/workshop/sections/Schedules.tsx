@@ -17,7 +17,9 @@ export function SchedulesSection({ gap }: { gap: Gap }) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[13px] text-ink-2">Recurring work for {gap.name}. Schedules run while Forge is open.</p>
+        <p className="text-[13px] text-ink-2">
+          Recurring work for {gap.name}. Schedules run while Pebble Agents is open.
+        </p>
         <Button variant="primary" icon="plus" onClick={() => setAdding(true)} disabled={!canAdd}>
           New routine
         </Button>

@@ -106,7 +106,7 @@ export function TerminalView() {
             <EmptyState
               icon="terminal"
               title="Terminal needs the desktop app"
-              body="Open the Forge desktop app to use your terminal."
+              body="Open the Pebble Agents desktop app to use your terminal."
             />
           </Card>
         </PageBody>

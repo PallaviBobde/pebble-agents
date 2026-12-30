@@ -1,5 +1,5 @@
 /**
- * Forge domain model.
+ * Pebble Agents domain model.
  *
  * The central concept is the **GAP — Global Agent Pack**: a self-contained,
  * shareable bundle of one or more agents together with the skills, knowledge,
@@ -81,7 +81,7 @@ export interface McpServer {
 
 /**
  * Someone allowed to talk to an agent through a channel. Pairing adds one:
- * they send `/pair <code>` from their phone with the code Forge shows. Nobody
+ * they send `/pair <code>` from their phone with the code Pebble Agents shows. Nobody
  * else's messages ever reach the agent.
  */
 export interface ChannelOwner {

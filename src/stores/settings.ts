@@ -23,7 +23,7 @@ const initial: Settings = {
   apiKey: "",
   ccToken: "",
   defaultModel: "claude-opus-5-5",
-  // Forge runs on the local Claude Code daemon by default — no connect step.
+  // Pebble Agents runs on the local Claude Code daemon by default — no connect step.
   runtime: "claude-code",
   theme: "dusk",
   userName: "",

@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /* ----------------------------------------------------------------------------
- * Forge design tokens — calm surfaces, readable text, familiar controls.
+ * Pebble Agents design tokens — calm surfaces, readable text, familiar controls.
  * Graphite and paper, with blue for actions and warm artwork for personality.
  * Colors are raw RGB channels so Tailwind's
  * `<alpha-value>` and rgb(var(--x) / a) both work.

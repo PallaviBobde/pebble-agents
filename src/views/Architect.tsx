@@ -12,7 +12,7 @@ import type { Gap } from "@/types/domain";
 import { asAgentSeeds, asRecord, asString, asStringArray, extractJsonObject } from "@/lib/shared/validate";
 import { errorMessage } from "@/lib/shared/runError";
 
-const SYSTEM = `You are the Forge Architect. You design "Packs" (Global Agent Packs) — bundles of AI agents.
+const SYSTEM = `You are the Pebble Agents Architect. You design "Packs" (Global Agent Packs) — bundles of AI agents.
 Given a user's goal, design 1-3 focused agents. Make each system prompt concrete, specific and
 high quality, written in second person. The response shape is enforced by the API, so spend your
 effort on the content, not the formatting.`;

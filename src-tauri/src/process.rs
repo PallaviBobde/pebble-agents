@@ -1,4 +1,4 @@
-//! Child processes Forge starts: each leads its own process group, so stopping
+//! Child processes Pebble Agents starts: each leads its own process group, so stopping
 //! one also stops everything it started, and a Stop can always find it by id.
 
 use std::collections::HashMap;

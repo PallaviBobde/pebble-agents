@@ -46,7 +46,7 @@ describe("ErrorBoundary", () => {
         <Boom explode />
       </ErrorBoundary>,
     );
-    expect(screen.queryByRole("button", { name: /Reload Forge/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Reload Pebble Agents/i })).not.toBeInTheDocument();
     unmount();
 
     render(
@@ -54,7 +54,7 @@ describe("ErrorBoundary", () => {
         <Boom explode />
       </ErrorBoundary>,
     );
-    expect(screen.getByRole("button", { name: /Reload Forge/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Reload Pebble Agents/i })).toBeInTheDocument();
   });
 
   it("recovers via Try again once the child stops throwing", async () => {

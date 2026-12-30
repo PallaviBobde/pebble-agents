@@ -1,4 +1,4 @@
-/** The Claude models Forge offers: one row each, and the renames of retired ids. */
+/** The Claude models Pebble Agents offers: one row each, and the renames of retired ids. */
 import type { ModelId } from "@/types/domain";
 
 /**

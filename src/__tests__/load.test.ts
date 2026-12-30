@@ -1,5 +1,5 @@
 /**
- * Load and stress tests for Forge's own hot paths. Time budgets are set far
+ * Load and stress tests for Pebble Agents' own hot paths. Time budgets are set far
  * above what these take on a laptop, so they catch an accidental O(n²) or a
  * lost/duplicated message, not normal machine jitter.
  */

@@ -94,7 +94,7 @@ function deviceSecrets(store: Storage): Map<string, ChannelSecrets | string[] | 
   return out;
 }
 
-/** Every persisted Forge key, with credentials stripped out of the settings blob. */
+/** Every persisted Pebble Agents key, with credentials stripped out of the settings blob. */
 export function collectBackup(store: Storage = localStorage): Record<string, string> {
   // Include the last few hundred milliseconds of edits still queued in memory.
   flushPendingWrites();
@@ -124,11 +124,11 @@ export function collectBackup(store: Storage = localStorage): Record<string, str
  */
 export function validateBackup(data: unknown): Record<string, string> {
   if (typeof data !== "object" || data === null || Array.isArray(data)) {
-    throw new InvalidPayload("Not a Forge backup file.");
+    throw new InvalidPayload("Not a Pebble Agents backup file.");
   }
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(data)) {
-    // Only Forge's own keys: a backup must not plant anything else in storage.
+    // Only Pebble Agents' own keys: a backup must not plant anything else in storage.
     if (!isForgeKey(key) || key === GITHUB_PERMISSION_STORAGE) continue;
     if (typeof value !== "string") throw new InvalidPayload(`Backup entry ${key} is not text.`);
     out[key] = value;
@@ -151,7 +151,7 @@ export function validateBackup(data: unknown): Record<string, string> {
 }
 
 /**
- * Replace Forge data with a backup's contents. The credentials already on this
+ * Replace Pebble Agents data with a backup's contents. The credentials already on this
  * device are preserved: a backup file carries none, so restoring one blindly
  * would log the user out of their own API key every time.
  */
@@ -236,6 +236,6 @@ export function applyBackup(raw: unknown, store: Storage = localStorage): void {
 /** Save everything on this device, without credentials, to a file the user picks. */
 export function saveBackup(): Promise<SaveResult> {
   const payload = JSON.stringify({ magic: BACKUP_MAGIC, exportedAt: Date.now(), data: collectBackup() }, null, 2);
-  const name = `forge-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  return saveTextFile(name, payload, { name: "Forge backup", extensions: ["json"] });
+  const name = `pebble-agents-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  return saveTextFile(name, payload, { name: "Pebble Agents backup", extensions: ["json"] });
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Cut a release: bump the version, tag it, push. CI builds, signs and
-# publishes it, and every installed Forge then offers it as an update.
+# publishes it, and every installed Pebble Agents then offers it as an update.
 #   pnpm release            1.0.0 → 1.0.1
 #   pnpm release minor      1.0.0 → 1.1.0
 set -euo pipefail

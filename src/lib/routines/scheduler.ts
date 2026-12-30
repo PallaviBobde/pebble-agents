@@ -1,7 +1,7 @@
 /**
  * Routine scheduler. Ticks once a minute while the app is open, fires any due
  * routines through the agent engine, and records each as a run. Local-first:
- * routines run when Forge is running (no cloud cron).
+ * routines run when Pebble Agents is running (no cloud cron).
  */
 
 import { cronMatches, nextRun } from "@/lib/shared/cron";

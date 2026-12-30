@@ -120,13 +120,13 @@ export interface ClaudeCodeRequest {
   env?: Record<string, string>;
   /**
    * CLI tool names to deny for this run (`--disallowed-tools`). Set for
-   * unattended runs: the CLI carries its own file and shell tools, and Forge's
+   * unattended runs: the CLI carries its own file and shell tools, and Pebble Agents'
    * approval dialog cannot gate them, so the only safe answer with nobody at
    * the keyboard is to withhold them.
    */
   disallowedTools?: string[];
   /**
-   * Forge tools to mount over the tool bridge, and the context to run them
+   * Pebble Agents tools to mount over the tool bridge, and the context to run them
    * in. With `approvals` on, the CLI's own Bash/Write/Edit also ask first.
    */
   bridge?: BridgeRun & { defs: ToolDef[]; approvals: boolean };
@@ -149,7 +149,7 @@ export interface ClaudeCodeResult {
 /** Run one turn through the CLI, streaming text deltas. */
 export async function streamClaudeCode(req: ClaudeCodeRequest, cb: ClaudeCodeCallbacks): Promise<ClaudeCodeResult> {
   if (!isDesktop()) {
-    throw new Error(`${req.provider === "codex" ? "Codex" : "Claude Code"} needs the Forge desktop app.`);
+    throw new Error(`${req.provider === "codex" ? "Codex" : "Claude Code"} needs the Pebble Agents desktop app.`);
   }
   const { listen } = await import("@tauri-apps/api/event");
   const runId = nanoid(10);

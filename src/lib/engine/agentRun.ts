@@ -56,7 +56,7 @@ async function serveTurn(agent: Agent, history: ChatMessage[], opts: AgentTurnOp
   };
   const restricted = isRestricted(agent);
   if (restricted && opts.headless && !opts.pairedRequest) {
-    throw new Error("This assistant needs a request from Forge or its paired chat.");
+    throw new Error("This assistant needs a request from Pebble Agents or its paired chat.");
   }
   const runtime = runtimeFor(agent, useSettings.getState().runtime);
   const userText = [...history].reverse().find((m) => m.role === "user")?.content ?? "";

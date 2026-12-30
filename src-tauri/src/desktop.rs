@@ -5,7 +5,7 @@
 //! Every tool that calls in here is gated by an approval on the frontend.
 //! macOS only for now: screenshots use `screencapture`/`sips`, input goes
 //! through CoreGraphics and System Events via JavaScript for Automation, so no
-//! extra binaries ship. Both need the user to grant Forge Screen Recording and
+//! extra binaries ship. Both need the user to grant Pebble Agents Screen Recording and
 //! Accessibility access once (System Settings → Privacy & Security).
 
 use std::process::{Child, Command, Stdio};
@@ -61,13 +61,13 @@ fn run(cmd: &mut Command) -> Result<String, String> {
 fn explain_permission(err: &str) -> String {
     if err.contains("-1743") || err.contains("-25211") || err.contains("not allowed assistive") || err.contains("1002")
     {
-        return "macOS blocked this: give Forge Accessibility access in System Settings → Privacy & Security → \
+        return "macOS blocked this: give Pebble Agents Accessibility access in System Settings → Privacy & Security → \
                 Accessibility, then try again."
             .into();
     }
     if err.contains("could not create image") || err.contains("screen") && err.contains("permission") {
-        return "macOS blocked the screenshot: give Forge Screen Recording access in System Settings → \
-                Privacy & Security → Screen Recording, then restart Forge."
+        return "macOS blocked the screenshot: give Pebble Agents Screen Recording access in System Settings → \
+                Privacy & Security → Screen Recording, then restart Pebble Agents."
             .into();
     }
     if err.is_empty() {
@@ -337,8 +337,8 @@ pub async fn input_key(combo: String) -> Result<(), String> {
 }
 
 /// Keep the Mac from idle-sleeping while remote control is on, so a message
-/// sent from a phone an hour later still finds Forge listening. `caffeinate`
-/// is tied to Forge's pid, so it can never outlive the app.
+/// sent from a phone an hour later still finds Pebble Agents listening. `caffeinate`
+/// is tied to Pebble Agents' pid, so it can never outlive the app.
 #[tauri::command]
 pub fn keep_awake(state: State<DesktopState>, on: bool) -> Result<bool, String> {
     let mut slot = state.caffeinate.lock().unwrap();

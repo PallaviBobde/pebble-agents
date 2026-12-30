@@ -14,7 +14,7 @@ export function OnboardingView() {
           <Buddy name="Muse" mood="greet" says={name.trim() ? `Hi, ${name.trim()}!` : "Hi!"} className="h-40 w-36" />
           <Buddy name="Smith" className="h-32 w-28" />
         </div>
-        <h1 className="mt-5 text-3xl font-semibold tracking-tight">Welcome to Forge</h1>
+        <h1 className="mt-5 text-3xl font-semibold tracking-tight">Welcome to Pebble Agents</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
           Your own team, ready to write, research, code and more. Come and meet them.
         </p>

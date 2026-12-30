@@ -54,7 +54,7 @@ async function github(grant: GitHubGrant, route: GitHubRoute, signal?: AbortSign
       Accept: "application/vnd.github+json",
       Authorization: `Bearer ${grant.token}`,
       "Content-Type": "application/json",
-      "User-Agent": "Forge",
+      "User-Agent": "Pebble-Agents",
     },
     ...(route.kind === "draft"
       ? {

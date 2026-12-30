@@ -60,7 +60,7 @@ pub fn claude_code_run(
         cmd.envs(vars);
     }
     // Unattended runs (channels, schedules) withhold the CLI's own machine
-    // tools. Forge gates its in-app tools with an approval dialog, but the CLI
+    // tools. Pebble Agents gates its in-app tools with an approval dialog, but the CLI
     // carries Read/Write/Bash of its own that the dialog never sees — without
     // this, a headless turn on this runtime could touch the machine unasked.
     if let Some(deny) = disallowed_tools.filter(|d| !d.is_empty()) {
@@ -71,7 +71,7 @@ pub fn claude_code_run(
     if !bridge.available()
         && (approvals.unwrap_or(false) || bridge_tools.as_ref().is_some_and(|tools| !tools.is_empty()))
     {
-        return Err("Forge tool bridge is unavailable. Restart Forge and try again.".into());
+        return Err("Pebble Agents tool bridge is unavailable. Restart Pebble Agents and try again.".into());
     }
     let mut guard = RunGuard::new(app.clone(), &run_id);
     let mcp_config = mount_bridge(
@@ -146,9 +146,9 @@ pub fn claude_code_run(
     Ok(())
 }
 
-/// Mount Forge's own tool bridge next to the pack's MCP servers: the agent's
-/// Forge tools, and (with approvals on) the permission prompt that routes
-/// every Bash/Write the CLI wants through Forge's approval gate.
+/// Mount Pebble Agents' own tool bridge next to the pack's MCP servers: the agent's
+/// Pebble Agents tools, and (with approvals on) the permission prompt that routes
+/// every Bash/Write the CLI wants through Pebble Agents' approval gate.
 fn mount_bridge(
     cmd: &mut Command,
     bridge: &BridgeState,
@@ -167,7 +167,7 @@ fn mount_bridge(
         .and_then(|c| serde_json::from_str(c).ok())
         .unwrap_or_else(|| serde_json::json!({ "mcpServers": {} }));
     cfg["mcpServers"]["forge"] = entry;
-    // Forge's tools gate themselves; don't make the CLI ask again.
+    // Pebble Agents' tools gate themselves; don't make the CLI ask again.
     cmd.env("MCP_TOOL_TIMEOUT", "1200000");
     cmd.arg("--allowedTools").arg("mcp__forge");
     if approvals {
@@ -305,7 +305,7 @@ impl Watchdog {
 #[cfg(test)]
 mod process_tests {
     //! Real processes, real signals. A stub stands in for the CLI: the point
-    //! is Forge's own spawn/reap/stop handling, not the model.
+    //! is Pebble Agents' own spawn/reap/stop handling, not the model.
     use super::*;
     use std::process::{Child, Command, Stdio};
 

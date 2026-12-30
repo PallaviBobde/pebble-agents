@@ -142,7 +142,7 @@ export default function RoutineDialog({
           )}
         </div>
         <p className="text-xs text-ink-3">
-          Runs while Forge is open, using this device’s time and your selected connection’s allowance.
+          Runs while Pebble Agents is open, using this device’s time and your selected connection’s allowance.
         </p>
         <div className="flex justify-end gap-2">
           <Button type="button" onClick={onClose}>

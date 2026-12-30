@@ -55,7 +55,7 @@ export const useRuns = create<RunStore>()(
         if (!state) return;
         state.runs = state.runs.map((run) =>
           run.status === "running"
-            ? { ...run, status: "cancelled", endedAt: Date.now(), summary: "Interrupted when Forge closed." }
+            ? { ...run, status: "cancelled", endedAt: Date.now(), summary: "Interrupted when Pebble Agents closed." }
             : run,
         );
       },

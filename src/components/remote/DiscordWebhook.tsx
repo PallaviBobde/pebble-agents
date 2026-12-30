@@ -18,7 +18,7 @@ export function DiscordWebhook({
   const [note, setNote] = useState("");
   const test = async () => {
     try {
-      await discordSend(webhook, `✅ ${host.name} is connected to this channel via Forge.`);
+      await discordSend(webhook, `✅ ${host.name} is connected to this channel via Pebble Agents.`);
       setNote("Sent a test message.");
     } catch (e) {
       setNote(`Failed: ${errorMessage(e)}`);

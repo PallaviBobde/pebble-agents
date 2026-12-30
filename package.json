@@ -1,10 +1,10 @@
 {
-  "name": "forge",
+  "name": "pebble-agents",
   "version": "1.0.13",
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Forge — a local-first desktop workspace for building, running and sharing AI agents as GAPs (Global Agent Packs).",
+  "description": "Pebble Agents — a local-first desktop workspace for building, running and sharing AI agents as GAPs (Global Agent Packs).",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

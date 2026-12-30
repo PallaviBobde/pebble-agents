@@ -192,7 +192,7 @@ export function ConnectChat({
             <>
               <p className="text-sm text-ink-2">
                 {status === "unknown" ? (
-                  "Forge couldn’t check this connection. Check that the tool is installed and you’re signed in."
+                  "Pebble Agents couldn’t check this connection. Check that the tool is installed and you’re signed in."
                 ) : status === "install" && active === "claude-code" ? (
                   "Install Claude Code, then sign in to Claude in Terminal."
                 ) : active === "codex" ? (

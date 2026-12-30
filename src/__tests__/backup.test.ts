@@ -31,7 +31,7 @@ describe("backup export/restore", () => {
     expect(collectBackup()).not.toHaveProperty("forge.settings");
   });
 
-  it("ignores keys that aren't Forge's", () => {
+  it("ignores keys that aren't Pebble Agents'", () => {
     localStorage.setItem("forge.runs", "[]");
     localStorage.setItem("someone-elses-key", "nope");
 
@@ -57,7 +57,7 @@ describe("backup export/restore", () => {
     expect(packNames()).toEqual(["x"]);
   });
 
-  it("clears stale Forge data that the backup does not contain", () => {
+  it("clears stale Pebble Agents data that the backup does not contain", () => {
     localStorage.setItem("forge.runs", "stale");
     applyBackup({ "forge.gaps": packs("x") });
 
@@ -72,13 +72,13 @@ describe("backup export/restore", () => {
     expect(() => applyBackup({ "forge.gaps": packs("ok").replace('"agents":[', '"agents":"oops","x":[') })).toThrow(
       /agents/,
     );
-    expect(() => applyBackup("nope")).toThrow(/Not a Forge backup/);
+    expect(() => applyBackup("nope")).toThrow(/Not a Pebble Agents backup/);
 
     expect(packNames()).toEqual(["mine"]);
     expect(localStorage.getItem("forge.runs")).toBe("[1]");
   });
 
-  it("fills defaults on old packs and never writes keys that aren't Forge's", () => {
+  it("fills defaults on old packs and never writes keys that aren't Pebble Agents'", () => {
     applyBackup({ "forge.gaps": packs("old"), "evil.key": "x" });
 
     const agent = JSON.parse(localStorage.getItem("forge.gaps")!).state.gaps[0].agents[0];

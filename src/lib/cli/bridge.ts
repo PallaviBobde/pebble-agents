@@ -1,12 +1,12 @@
 /**
- * Frontend half of the Forge tool bridge (see `src-tauri/src/bridge.rs`).
+ * Frontend half of the Pebble Agents tool bridge (see `src-tauri/src/bridge.rs`).
  *
  * The Rust side serves an MCP endpoint per Claude Code run and forwards each
  * `tools/call` here as a `bridge://call` event. This module runs the call with
  * the executor and context the run registered, and answers with
  * `bridge_respond`. `permission_prompt` is the CLI asking whether it may use
  * one of its own tools (Bash, Write…) — that goes through `approve()` like any
- * Forge tool, so the in-app dialog or the owner's phone decides.
+ * Pebble Agents tool, so the in-app dialog or the owner's phone decides.
  */
 
 import { invoke, isDesktop } from "@/lib/platform";

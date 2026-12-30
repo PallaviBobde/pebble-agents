@@ -6,7 +6,7 @@ addEventListener("scroll", onScroll, { passive: true });
 
 // Download buttons go straight to the newest DMG with its real version.
 // If GitHub can't be reached they keep pointing at the Releases page.
-fetch("https://api.github.com/repos/gagan-baghel/forge/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
+fetch("https://api.github.com/repos/pebble-agents/pebble-agents/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
   .then((r) => (r.ok ? r.json() : null))
   .then((rel) => {
     if (!rel) return;
@@ -16,7 +16,7 @@ fetch("https://api.github.com/repos/gagan-baghel/forge/releases/latest", { heade
     if (v) {
       document.querySelectorAll("[data-version-short]").forEach((el) => (el.textContent = `v${v}`));
       document.querySelectorAll("[data-version]").forEach((el) => (el.textContent = `Version ${v}`));
-      document.querySelectorAll("[data-version-label]").forEach((el) => (el.textContent = `Forge ${v}`));
+      document.querySelectorAll("[data-version-label]").forEach((el) => (el.textContent = `Pebble Agents ${v}`));
     }
   })
   .catch(() => {});

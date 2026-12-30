@@ -180,7 +180,7 @@ async function requestDecision(req: ApprovalRequest): Promise<ApprovalResult> {
     // No silent fallback to a desktop dialog when a phone is waiting.
     await phone?.tell(
       channel,
-      "I can’t do that from here yet. On your Mac, open Forge, go to Phone access and turn on Remote control for this bot.",
+      "I can’t do that from here yet. On your Mac, open Pebble Agents, go to Phone access and turn on Remote control for this bot.",
     );
     return "denied";
   }
@@ -213,6 +213,6 @@ export async function nativeApproval(
   signal?.throwIfAborted();
   const token = await invoke<string>("approval_token", { action });
   signal?.throwIfAborted();
-  if (typeof token !== "string" || !token) throw new Error("Forge could not confirm the approval.");
+  if (typeof token !== "string" || !token) throw new Error("Pebble Agents could not confirm the approval.");
   return token;
 }

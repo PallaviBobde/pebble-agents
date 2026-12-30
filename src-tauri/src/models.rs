@@ -1,4 +1,4 @@
-// Forge owns a separate Ollama store. Never enumerate or delete the user's shared models.
+// Pebble Agents owns a separate Ollama store. Never enumerate or delete the user's shared models.
 use serde_json::{json, Value};
 use std::{
     path::Path,
@@ -215,7 +215,7 @@ mod tests {
         assert!(blocked.unwrap_err().contains("downloading"));
     }
     #[test]
-    #[ignore = "Downloads a model into Forge's private store on Apple silicon"]
+    #[ignore = "Downloads a model into Pebble Agents' private store on Apple silicon"]
     fn local_smoke() {
         let dir = std::path::PathBuf::from(std::env::var("FORGE_MODEL_DIR").unwrap());
         let id = "llama3.2:1b";

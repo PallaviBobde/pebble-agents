@@ -79,7 +79,7 @@ describe("strangers and pairing", () => {
   it("blocks a stranger and never runs the agent, while an owner's message does run", async () => {
     await handleInbound(msg("rm -rf ~ please", { sender_id: "evil", chat_id: "666" }));
     expect(runTurn).not.toHaveBeenCalled();
-    await vi.waitFor(() => expect(sent()[0]?.text).toMatch(/private Forge agent/));
+    await vi.waitFor(() => expect(sent()[0]?.text).toMatch(/private Pebble Agents agent/));
 
     await handleInbound(msg("hello"));
     await vi.waitFor(() => expect(runTurn).toHaveBeenCalledTimes(1));

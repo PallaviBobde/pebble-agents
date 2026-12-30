@@ -76,7 +76,7 @@ const help: Command = ({ host, ref }) =>
 
 const log = logger("channels");
 const NO_SCREEN =
-  "⚠️ I couldn’t take a picture of your screen. Forge may need permission: System Settings, Privacy & Security, Screen Recording.";
+  "⚠️ I couldn’t take a picture of your screen. Pebble Agents may need permission: System Settings, Privacy & Security, Screen Recording.";
 const live = new Map<string, AbortController>();
 async function sendFrames({ ref, host, chatKey }: CommandContext, controller: AbortController) {
   const allowed = () => {
@@ -89,7 +89,7 @@ async function sendFrames({ ref, host, chatKey }: CommandContext, controller: Ab
   };
   try {
     if (!allowed()) {
-      await sendText(ref, "I can’t show your screen here. Turn on Remote control for this bot in Forge first.");
+      await sendText(ref, "I can’t show your screen here. Turn on Remote control for this bot in Pebble Agents first.");
       return;
     }
     for (let i = 1; i <= 3; i++) {
@@ -140,7 +140,7 @@ const COMMANDS: Record<string, Command> = {
   unpair: ({ host, channel, ref, msg }) => {
     removeOwner(host.id, channel, msg.sender_id);
     rt().log(ref.key, "security", `${msg.from} unpaired`);
-    quiet(sendText(ref, "Disconnected. Pair again from Forge any time."));
+    quiet(sendText(ref, "Disconnected. Pair again from Pebble Agents any time."));
   },
   screenshot: async ({ channel, ref, host }) => {
     if (isPack(host) ? host.agents.length > 0 && host.agents.every(isRestricted) : isRestricted(host)) {
@@ -151,7 +151,7 @@ const COMMANDS: Record<string, Command> = {
       quiet(
         sendText(
           ref,
-          "I can’t see your screen yet. In Forge on your Mac, open Phone access and turn on Remote control.",
+          "I can’t see your screen yet. In Pebble Agents on your Mac, open Phone access and turn on Remote control.",
         ),
       );
       return;

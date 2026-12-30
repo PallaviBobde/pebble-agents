@@ -1,7 +1,7 @@
 /**
  * Every inbound message is:
  *  1. authorised — only paired owners reach the agent. Anyone else can do one
- *     thing: `/pair <code>` with the short-lived code Forge shows on screen;
+ *     thing: `/pair <code>` with the short-lived code Pebble Agents shows on screen;
  *  2. routed — owner commands (/stop, /new, /status, …) are handled directly;
  *     approval answers resolve the prompt they belong to;
  *  3. run — everything else becomes a turn in that chat's conversation.
@@ -39,7 +39,7 @@ function handleStranger(host: Host, channel: Channel, ref: ChannelRef, msg: Inbo
     quiet(
       sendText(
         ref,
-        "🔒 This is a private Forge agent.\n\nIs it yours? Open Forge on your Mac, go to Phone access and choose Pair a phone. Then send /pair and the code you see.",
+        "🔒 This is a private Pebble Agents agent.\n\nIs it yours? Open Pebble Agents on your Mac, go to Phone access and choose Pair a phone. Then send /pair and the code you see.",
       ),
     );
     return;
@@ -51,7 +51,7 @@ function handleStranger(host: Host, channel: Channel, ref: ChannelRef, msg: Inbo
       sendText(
         ref,
         verdict === "none"
-          ? "No pairing is open. In Forge on your Mac, open Phone access and choose Pair a phone."
+          ? "No pairing is open. In Pebble Agents on your Mac, open Phone access and choose Pair a phone."
           : "That code isn't right.",
       ),
     );

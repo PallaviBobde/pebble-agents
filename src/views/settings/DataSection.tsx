@@ -53,9 +53,12 @@ export function DataSection() {
 
   // Logs are already redacted when written, so the file is safe to attach to a bug report.
   const saveLogs = async () => {
-    const name = `forge-logs-${new Date().toISOString().slice(0, 10)}.jsonl`;
+    const name = `pebble-agents-logs-${new Date().toISOString().slice(0, 10)}.jsonl`;
     try {
-      const { saved, path } = await saveTextFile(name, exportLogs(), { name: "Forge logs", extensions: ["jsonl"] });
+      const { saved, path } = await saveTextFile(name, exportLogs(), {
+        name: "Pebble Agents logs",
+        extensions: ["jsonl"],
+      });
       if (saved) setNotice(path ? `Logs saved to ${path}` : "Logs saved.");
     } catch (e) {
       setNotice(`Saving logs failed: ${errorMessage(e)}`);
@@ -67,10 +70,10 @@ export function DataSection() {
     if (!file) return;
     try {
       const parsed = JSON.parse(await file.text());
-      if (parsed.magic !== BACKUP_MAGIC || !parsed.data) throw new Error("Not a Forge backup file.");
+      if (parsed.magic !== BACKUP_MAGIC || !parsed.data) throw new Error("Not a Pebble Agents backup file.");
       const ok = await confirm({
         title: "Restore this backup?",
-        body: "This replaces all current Forge data on this device. Your stored credentials are kept.",
+        body: "This replaces all current Pebble Agents data on this device. Your stored credentials are kept.",
         confirmLabel: "Restore",
       });
       if (!ok) return;
@@ -111,7 +114,7 @@ export function DataSection() {
       <Card>
         <CardHeader
           title="Start over"
-          hint="Delete everything Forge has stored on this device. This cannot be undone."
+          hint="Delete everything Pebble Agents has stored on this device. This cannot be undone."
         />
         <Button variant="danger" icon="trash" onClick={resetAll}>
           Clear All My Data

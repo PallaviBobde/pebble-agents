@@ -23,7 +23,7 @@ export function LocalVoice({ active, task }: { active: boolean; task: Task }) {
     <Card>
       <CardHeader
         title="Voice models for your Mac"
-        hint="Send a voice note from your phone and Forge writes down what you said, on this Mac. You check the words before anything happens."
+        hint="Send a voice note from your phone and Pebble Agents writes down what you said, on this Mac. You check the words before anything happens."
       />
       <ul className="divide-y divide-border">
         {VOICE_MODELS.map((m) => (

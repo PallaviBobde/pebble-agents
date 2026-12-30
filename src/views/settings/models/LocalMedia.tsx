@@ -82,7 +82,7 @@ export function LocalMedia({ kind, active }: { kind: MediaKind; active: boolean 
               ? `Chosen for ${info.ram} GB of memory and ${Math.floor(info.free / 1000)} GB of free space. Free to use, and nothing you type leaves your Mac.`
               : isDesktop()
                 ? problem || "Checking what your Mac can run…"
-                : "Models on your computer need the Forge app on an Apple silicon Mac."
+                : "Models on your computer need the Pebble Agents app on an Apple silicon Mac."
           }
         />
         {info && !models.length && (

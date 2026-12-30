@@ -72,7 +72,7 @@ export const useUpdate = create<UpdateState>((set, get) => ({
 
 const SIX_HOURS = 6 * 60 * 60 * 1000;
 
-/** Check shortly after launch, then every few hours while Forge stays open. */
+/** Check shortly after launch, then every few hours while Pebble Agents stays open. */
 export function startUpdateChecks(): () => void {
   if (!isDesktop()) return () => {};
   const first = setTimeout(() => void useUpdate.getState().check({ quiet: true }), 5_000);

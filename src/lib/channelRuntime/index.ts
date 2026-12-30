@@ -1,5 +1,5 @@
 /**
- * Live channel runtime (desktop): the phone side of Forge.
+ * Live channel runtime (desktop): the phone side of Pebble Agents.
  *
  * The Rust side polls Telegram/Discord and emits `channel://message`; each
  * message flows through inbound.ts. Modules:
@@ -131,7 +131,7 @@ export async function stopChannel(host: Host, channel: Channel): Promise<void> {
 }
 
 /**
- * Bring back every bot that was live when Forge last quit. "active" is a
+ * Bring back every bot that was live when Pebble Agents last quit. "active" is a
  * persisted intent; without this it went stale on restart — the badge said
  * live while nothing was listening.
  */

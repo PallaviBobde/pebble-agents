@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui";
 import { useUpdate } from "@/stores/update";
 
-/** Manual "is there a newer Forge?" — the same check the app runs on its own. */
+/** Manual "is there a newer Pebble Agents?" — the same check the app runs on its own. */
 export function UpdateCheck() {
   const { status, version, error, check, install } = useUpdate();
   if (status === "available" || status === "downloading")

@@ -1,5 +1,5 @@
 /**
- * Platform helpers. Forge runs as a native Tauri app and as a plain web build
+ * Platform helpers. Pebble Agents runs as a native Tauri app and as a plain web build
  * (handy for development and verification). Native-only capabilities check
  * `isDesktop()` before reaching for Tauri APIs.
  */
@@ -20,7 +20,7 @@ export async function invoke<T>(cmd: string, args?: Record<string, unknown>): Pr
 
 /**
  * Open a link in the user's browser. Inside the desktop app a plain link
- * would navigate Forge's own window away, so it goes through the opener
+ * would navigate Pebble Agents' own window away, so it goes through the opener
  * plugin; only http(s) and mailto are allowed (capabilities/default.json).
  */
 export async function openExternal(url: string): Promise<void> {

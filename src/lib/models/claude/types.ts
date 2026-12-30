@@ -91,7 +91,7 @@ export interface MessageResult {
   container?: string;
 }
 
-/** One decoded server-sent event. Only the fields Forge reads are named. */
+/** One decoded server-sent event. Only the fields Pebble Agents reads are named. */
 export interface SseEvent {
   error?: { message?: string };
   type: string;

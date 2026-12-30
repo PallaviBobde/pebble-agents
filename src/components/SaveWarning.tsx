@@ -11,7 +11,7 @@ export function SaveWarning() {
       className="fixed bottom-4 left-1/2 z-50 w-[min(90vw,560px)] -translate-x-1/2 rounded-2xl border border-warn/40 bg-surface p-4 shadow-xl"
     >
       <p className="text-sm font-medium text-warn">Your latest changes couldn’t be saved.</p>
-      <p className="mt-1 text-sm text-ink-2">Keep Forge open and export a backup to protect your work.</p>
+      <p className="mt-1 text-sm text-ink-2">Keep Pebble Agents open and export a backup to protect your work.</p>
       <div className="mt-3 flex gap-2">
         <button className="btn-outline" onClick={flushPendingWrites}>
           Retry save

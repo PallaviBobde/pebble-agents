@@ -22,8 +22,9 @@ const LOG_PREVIEW_CHARS = 140;
 
 /** Where the shared wording assumes the reader is at the Mac. */
 const PROBLEMS: Partial<Record<ErrorKind, string>> = {
-  auth: "I can’t reach my AI account. Open Forge on your Mac and reconnect it.",
-  other: "Something went wrong and I couldn’t finish. Try again, or open Forge on your Mac to see what happened.",
+  auth: "I can’t reach my AI account. Open Pebble Agents on your Mac and reconnect it.",
+  other:
+    "Something went wrong and I couldn’t finish. Try again, or open Pebble Agents on your Mac to see what happened.",
 };
 
 const controllers = new Map<string, AbortController>();
@@ -36,7 +37,7 @@ export function abortChat(chatKey: string): boolean {
   return !!running;
 }
 
-/** Fetch an owner's attachments into ~/Downloads/Forge; returns local paths. */
+/** Fetch an owner's attachments into ~/Downloads/Pebble Agents; returns local paths. */
 async function fetchFiles(ref: ChannelRef, files: InboundMessage["files"]): Promise<string[]> {
   const paths: string[] = [];
   for (const f of files) {
@@ -70,12 +71,12 @@ const paused = (host: Host) =>
 async function runForChat(host: Host, ref: ChannelRef, msg: InboundMessage): Promise<void> {
   const chatKey = chatKeyOf(ref);
   if (paused(host)) {
-    quiet(sendText(ref, `${host.name} is paused. Resume it in Forge to pick this up.`));
+    quiet(sendText(ref, `${host.name} is paused. Resume it in Pebble Agents to pick this up.`));
     rt().log(ref.key, "system", `Ignored a message: ${host.name} is paused`);
     return;
   }
   if (isPack(host) && !host.agents.length) {
-    quiet(sendText(ref, `${host.name} has no agents yet. Add one in Forge on your Mac.`));
+    quiet(sendText(ref, `${host.name} has no agents yet. Add one in Pebble Agents on your Mac.`));
     return;
   }
   const controller = new AbortController();
@@ -100,7 +101,7 @@ async function runForChat(host: Host, ref: ChannelRef, msg: InboundMessage): Pro
       ) {
         await sendText(
           ref,
-          "I can’t listen to that yet. Send one voice note on its own, and make sure voice is set up in Forge under Models and Remote control is on for this bot.",
+          "I can’t listen to that yet. Send one voice note on its own, and make sure voice is set up in Pebble Agents under Models and Remote control is on for this bot.",
         );
         return;
       }

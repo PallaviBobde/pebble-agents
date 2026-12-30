@@ -1,4 +1,4 @@
-"""Regenerate the Forge app icon master.
+"""Regenerate the Pebble Agents app icon master.
 
 The original icons drew the mark at ~110px inside a 512px transparent canvas,
 so macOS scaled the *canvas* to fit and the visible mark ended up a speck in the

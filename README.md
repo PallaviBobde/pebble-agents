@@ -1,30 +1,30 @@
-# Forge
+# Pebble Agents
 
-[![CI](https://github.com/gagan-baghel/forge/actions/workflows/ci.yml/badge.svg)](https://github.com/gagan-baghel/forge/actions/workflows/ci.yml)
+[![CI](https://github.com/pebble-agents/pebble-agents/actions/workflows/ci.yml/badge.svg)](https://github.com/pebble-agents/pebble-agents/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Forge is a free, open-source macOS app for running teams of AI agents.** Use them for writing, coding and research. Your packs, chats and keys stay on your machine, and prompts go only to the AI provider you connect, which may charge for usage.
+**Pebble Agents is a free, open-source macOS app for running teams of AI agents.** Use them for writing, coding and research. Your packs, chats and keys stay on your machine, and prompts go only to the AI provider you connect, which may charge for usage.
 
-[Download](https://github.com/gagan-baghel/forge/releases/latest) · [Website](https://docs-eta-sooty.vercel.app/) · [Ready-made packs](https://docs-eta-sooty.vercel.app/packs/) · [Contribute](#contributing)
+[Download](https://github.com/pebble-agents/pebble-agents/releases/latest) · [Website](https://docs-eta-sooty.vercel.app/) · [Ready-made packs](https://docs-eta-sooty.vercel.app/packs/) · [Contribute](#contributing)
 
-<p align="center"><img src="docs/images/office.gif" width="600" alt="The Forge office: pixel-art animal agents at their desks and walking around rooms named after their packs"></p>
+<p align="center"><img src="docs/images/office.gif" width="600" alt="The Pebble Agents office: pixel-art animal agents at their desks and walking around rooms named after their packs"></p>
 
-Chat with a whole pack to coordinate agents, or open an agent for a direct conversation. Start with **Content Studio**, **Dev Crew**, **Data Lab** or **Study Room**, then customize their skills and knowledge. Connect Telegram or Discord to reach a pack from your phone while Forge is running.
+Chat with a whole pack to coordinate agents, or open an agent for a direct conversation. Start with **Content Studio**, **Dev Crew**, **Data Lab** or **Study Room**, then customize their skills and knowledge. Connect Telegram or Discord to reach a pack from your phone while Pebble Agents is running.
 
 | Explore ready-made teams | Chat with a whole pack |
 | --- | --- |
 | ![The Explore page, with cards for packs such as Dev Crew and Data Lab](docs/images/explore.png) | ![A group chat with the four agents of the Dev Crew pack](docs/images/pack-chat.png) |
 
-Forge organizes everything around one concept: the **GAP — Global Agent Pack**.
+Pebble Agents organizes everything around one concept: the **GAP — Global Agent Pack**.
 A GAP is a self-contained, shareable bundle of one or more agents together with
 the skills, knowledge, connectors and configuration they need to run. You build
 GAPs, install them from the Marketplace, run them, and publish them — each GAP
 round-trips to a single `.gap` file.
 
-## Why Forge
+## Why Pebble Agents
 
 - **Local-first.** Your GAPs, chats and keys live on your machine. No account,
-  no Forge-hosted backend. Prompts and relevant context go to Claude —
+  no hosted backend. Prompts and relevant context go to Claude —
   via your API key, or via your local Claude Code subscription. Credentials stay
   on the device and are stripped out of exported backups.
 - **In-built bridge.** The Claude Code runtime is compiled into the app's Rust
@@ -39,23 +39,23 @@ round-trips to a single `.gap` file.
 
 ## Contributing
 
-Forge is built with React, TypeScript and Rust. For most UI work you don't need
+Pebble Agents is built with React, TypeScript and Rust. For most UI work you don't need
 Rust: `pnpm install`, then `pnpm dev` opens it in your browser.
 
-- **[Beginner](https://github.com/gagan-baghel/forge/labels/good%20first%20issue):** docs, pixel art and small features
-- **[Intermediate](https://github.com/gagan-baghel/forge/labels/intermediate):** new packs, accessibility, translations and notifications
-- **[Advanced](https://github.com/gagan-baghel/forge/labels/advanced):** Linux and Windows support, Slack, on-device voice input
+- **[Beginner](https://github.com/pebble-agents/pebble-agents/labels/good%20first%20issue):** docs, pixel art and small features
+- **[Intermediate](https://github.com/pebble-agents/pebble-agents/labels/intermediate):** new packs, accessibility, translations and notifications
+- **[Advanced](https://github.com/pebble-agents/pebble-agents/labels/advanced):** Linux and Windows support, Slack, on-device voice input
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the setup and pull request steps.
 [AGENTS.md](AGENTS.md) has the same essentials for AI coding agents.
 
 ## Install
 
-**For anyone who just wants to use Forge.** No Node, no Rust, no terminal.
+**For anyone who just wants to use Pebble Agents.** No Node, no Rust, no terminal.
 
-1. Open [Releases](https://github.com/gagan-baghel/forge/releases) and download
-   `Forge_x.y.z_universal.dmg`.
-2. Open the DMG, drag **Forge** into Applications.
+1. Open [Releases](https://github.com/pebble-agents/pebble-agents/releases) and download
+   `Pebble.Agents_x.y.z_universal.dmg`.
+2. Open the DMG, drag **Pebble Agents** into Applications.
 3. Launch it.
 
 Every tagged version is built by CI and attached to a release automatically
@@ -63,10 +63,10 @@ Every tagged version is built by CI and attached to a release automatically
 
 ### Updates
 
-Forge checks for a new release on launch and every six hours. When one is
+Pebble Agents checks for a new release on launch and every six hours. When one is
 out, an **Update** button appears at the bottom of the sidebar (and in
 Settings); one click downloads it, checks its signature, installs and
-restarts. Updates are signed: an installed Forge refuses any build not signed
+restarts. Updates are signed: an installed Pebble Agents refuses any build not signed
 with the project's key.
 
 Copies older than 1.0 have no updater — install 1.0 from Releases once by
@@ -74,11 +74,11 @@ hand, and every later version arrives in-app.
 
 ### Website
 
-The project site is the static page in `docs/`: what Forge is, and a
+The project site is the static page in `docs/`: what Pebble Agents is, and a
 download button pointing at the latest release. Pack discovery pages are generated
 from the app catalog with Node 24: `node scripts/build-discovery.mjs`. Run this
 after catalog changes and commit the generated `docs/packs/`, sitemap and robots file. `vercel.json` tells Vercel
-to publish just that folder. Forge itself is a desktop app; it is never
+to publish just that folder. Pebble Agents itself is a desktop app; it is never
 deployed to the web (`pnpm dev` runs it in a browser for development only).
 
 ## Release a new version
@@ -102,14 +102,14 @@ gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/forge-updater.key
 
 ### The first-launch warning
 
-Until Forge is signed with an Apple Developer ID, macOS will refuse the first
-launch: *"Forge is damaged and can't be opened"* or *"cannot be opened because
+Until Pebble Agents is signed with an Apple Developer ID, macOS will refuse the first
+launch: *"Pebble Agents is damaged and can't be opened"* or *"cannot be opened because
 Apple cannot check it for malicious software."* The app is fine — macOS says
 this about every app from a developer who has not paid Apple's $99/year fee.
 
-To open it anyway on macOS 13–15: launch Forge once and let it be blocked, then
+To open it anyway on macOS 13–15: launch Pebble Agents once and let it be blocked, then
 go to **System Settings → Privacy & Security**, scroll to the bottom, and click
-**Open Anyway** next to the message about Forge. Confirm. This is needed once,
+**Open Anyway** next to the message about Pebble Agents. Confirm. This is needed once,
 not on every launch.
 
 That step is the one thing standing between this and a genuinely
@@ -230,25 +230,25 @@ is edited in two places.
 ### Connect with ChatGPT
 
 In the desktop app, open **Settings → Connection → Codex CLI (ChatGPT)**.
-Forge uses the Codex CLI already installed on your machine. If you need to sign
+Pebble Agents uses the Codex CLI already installed on your machine. If you need to sign
 in, run `codex login` and choose ChatGPT. Replies count toward your Codex
-allowance. Forge does not fall back to an API key for this connection. Codex
-uses the assistant’s enabled Forge tools. Enable **Files** for recursive filename
+allowance. Pebble Agents does not fall back to an API key for this connection. Codex
+uses the assistant’s enabled Pebble Agents tools. Enable **Files** for recursive filename
 search, listing and reading, **Computer** for commands and desktop control, and
 **Web search** for live searches. Computer includes file tools when the assistant
 has no separate Files setting. A disabled Files setting stays off. Codex runs in
-a temporary directory and uses Forge for local actions. A single search can scan
+a temporary directory and uses Pebble Agents for local actions. A single search can scan
 up to 300 folders and return up to 50 matches. Hidden entries, symlinks and
 common build folders are skipped. In the same chat, repeated searches can check
-a previously successful folder first. Forge remembers up to 64 folder hints in
+a previously successful folder first. Pebble Agents remembers up to 64 folder hints in
 memory until it quits and checks the filesystem again each time. An identical
 refused prompt stays blocked for the rest of the turn. A one-time approval
 never carries over to the next action. Pack MCP servers still require Claude Code.
 
 In **Explore**, choose **Personal Assistant** to start chatting with Clover.
 Memory notes wait for review under **Customize → Knowledge**. Ask Clover for a
-recurring routine and approve the time and instructions in Forge. No routine
-runs on installation. Approved routines run while Forge is open, and their
+recurring routine and approve the time and instructions in Pebble Agents. No routine
+runs on installation. Approved routines run while Pebble Agents is open, and their
 results are available under the pack's **Activity**.
 
 ### Pack chat
@@ -290,7 +290,7 @@ assistant may request draft PRs, **Pull requests: Read and write**.
 
 This mode uses the Claude API. The assistant can compare existing branches
 and request a draft pull request from an existing branch in the same
-repository. Forge shows the repository, branches, title and description
+repository. Pebble Agents shows the repository, branches, title and description
 before each write. Paired chat approvals are one-time. The assistant has no
 shell, browser, merge, push, or teammate tools. Its GitHub grant stays on this
 device and is excluded from pack exports and backups.
@@ -335,25 +335,25 @@ and tell me what failed", "open Figma and screenshot the dashboard".
 - **Reply preferences.** Open the Discord connection in Phone access and
   change **Reply without a mention** whenever you like. Turn on **Send Mac
   approvals to this chat** to receive requests for desktop tasks too. Before
-  leaving, use **Test approval delivery** and answer from Discord. Keep Forge
+  leaving, use **Test approval delivery** and answer from Discord. Keep Pebble Agents
   running and use a private channel because the request contains action details.
 - **Commands.** `/pending`, `/status`, `/stop`, `/new`, `/screenshot`, `/lock`, `/unpair`.
 - **Files both ways.** Send a file or photo to the bot and it lands in
-  `~/Downloads/Forge`; ask for one and the agent sends it back.
+  `~/Downloads/Pebble Agents`; ask for one and the agent sends it back.
 - **Same conversation everywhere.** A phone thread is a normal conversation in
   the agent's (or the pack's) chat list, streaming live on the desktop.
 - **Schedules report to you.** A routine on an agent with a paired phone
   delivers its result there, and any approval it needs goes there too.
-- **Stays reachable.** Bots that were live come back when Forge starts, the
+- **Stays reachable.** Bots that were live come back when Pebble Agents starts, the
   Mac is kept awake while remote control is live (toggle on the Remote page),
-  and closing the window keeps Forge running — ⌘Q quits.
+  and closing the window keeps Pebble Agents running — ⌘Q quits.
 - **macOS permissions.** Seeing the screen needs *Screen Recording*; clicking
   and typing need *Accessibility*. The Remote page has buttons that open both.
 
-Both Claude runtimes get the same gate. On the Claude API runtime Forge runs the
-tools itself. On the Claude Code runtime Forge serves a loopback MCP endpoint
+Both Claude runtimes get the same gate. On the Claude API runtime Pebble Agents runs the
+tools itself. On the Claude Code runtime Pebble Agents serves a loopback MCP endpoint
 per run (`src-tauri/src/bridge.rs`, bearer-secret protected) that exposes the
-agent's Forge tools — memory, connectors, desktop control, `send_file` — and
+agent's Pebble Agents tools — memory, connectors, desktop control, `send_file` — and
 answers the CLI's `--permission-prompt-tool`, so every Bash/Write/Edit the CLI
 wants goes through the in-app dialog or your phone. Unattended runs with no
 phone to ask still have the CLI's machine tools withheld.
@@ -392,7 +392,7 @@ compile failure when it is a privacy prompt that never appeared. `CI=true`
 passes `--skip-jenkins` to the bundler, which skips the cosmetic step; the
 resulting DMG is functionally identical, just without custom icon positions.
 
-Bundles land in `src-tauri/target/release/bundle/`. Forge is a self-contained
+Bundles land in `src-tauri/target/release/bundle/`. Pebble Agents is a self-contained
 application: no license check and no telemetry. Local builds don't need the
 update-signing key; only the CI release build signs update archives.
 
@@ -411,16 +411,16 @@ the app does rather than to how it ships:
 Every build is ad-hoc signed (`bundle.macOS.signingIdentity: "-"` in
 `tauri.conf.json`): Apple's free signature, which seals the whole app. A
 **copy built on your own Mac opens with no warning at all**, because it was
-never downloaded. A **downloaded** copy shows *“Forge” Not Opened* once;
+never downloaded. A **downloaded** copy shows *“Pebble Agents” Not Opened* once;
 System Settings → Privacy & Security → **Open Anyway** clears it for good, and
-updates installed from inside Forge don't ask again. Removing that one prompt
+updates installed from inside Pebble Agents don't ask again. Removing that one prompt
 for downloads needs Apple's paid Developer Program (notarization).
 
 To install a build from your own checkout:
 
 ```bash
 pnpm tauri build --bundles app
-ditto src-tauri/target/release/bundle/macos/Forge.app /Applications/Forge.app
+ditto "src-tauri/target/release/bundle/macos/Pebble Agents.app" "/Applications/Pebble Agents.app"
 ```
 
 ### Giving the installer to someone else
@@ -430,7 +430,7 @@ did not build it. The recipient opens it once with **right-click → Open →
 Open**, or you clear the quarantine flag before sending:
 
 ```bash
-xattr -cr /path/to/Forge.app
+xattr -cr "/path/to/Pebble Agents.app"
 ```
 
 To remove that step entirely, sign with a Developer ID before distributing —

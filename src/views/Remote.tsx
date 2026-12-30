@@ -16,7 +16,7 @@ import { isDesktop } from "@/lib/platform";
 import { relativeTime } from "@/lib/shared/format";
 
 /**
- * The phone side of Forge in one place: which packs and agents are reachable,
+ * The phone side of Pebble Agents in one place: which packs and agents are reachable,
  * who is paired, what is waiting for approval, and what happened. Packs and
  * agents each get their own section; every bot is one row that opens on tap.
  */
@@ -169,7 +169,7 @@ export function RemoteView() {
                     setTimeout(syncKeepAwake);
                   }}
                   label="Keep awake while remote control is live"
-                  description="A sleeping Mac can’t answer. Closing the window keeps Forge running. Press ⌘Q to quit."
+                  description="A sleeping Mac can’t answer. Closing the window keeps Pebble Agents running. Press ⌘Q to quit."
                 />
                 <Permissions />
               </div>

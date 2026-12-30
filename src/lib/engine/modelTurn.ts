@@ -1,4 +1,4 @@
-/** A turn Forge drives itself: the Claude API, or the model library, with Forge's own tools. */
+/** A turn Pebble Agents drives itself: the Claude API, or the model library, with Pebble Agents' own tools. */
 import { nanoid } from "nanoid";
 import { completeModel } from "@/lib/models/completion";
 import { routeModel } from "@/lib/models/library";

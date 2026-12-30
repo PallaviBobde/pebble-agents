@@ -20,8 +20,8 @@ export const scheduleTool: ClientTool = {
   def: {
     name: "schedule_routine",
     description:
-      "Create a recurring Forge routine for this assistant after the user approves. Use device-local time. " +
-      "Runs while Forge is open and uses the selected connection's allowance. This does not create calendar events.",
+      "Create a recurring Pebble Agents routine for this assistant after the user approves. Use device-local time. " +
+      "Runs while Pebble Agents is open and uses the selected connection's allowance. This does not create calendar events.",
     input_schema: {
       type: "object",
       properties: {
@@ -34,7 +34,7 @@ export const scheduleTool: ClientTool = {
     },
   },
   run: async (input, ctx) => {
-    if (ctx.headless) return "Error: Create routines from the Forge chat on this device.";
+    if (ctx.headless) return "Error: Create routines from the Pebble Agents chat on this device.";
     if (ctx.signal?.aborted) return "Error: The request was stopped.";
     const name = typeof input.name === "string" ? input.name.trim() : "";
     const prompt = typeof input.prompt === "string" ? input.prompt.trim() : "";
@@ -69,7 +69,7 @@ export const scheduleTool: ClientTool = {
     const approved = await ask(
       ctx,
       "Create this recurring routine?",
-      `${name}\n${when}\n\n${prompt}\n\nRuns while Forge is open and uses your selected connection's allowance each time.`,
+      `${name}\n${when}\n\n${prompt}\n\nRuns while Pebble Agents is open and uses your selected connection's allowance each time.`,
     );
     if (approved !== "ok") return refusal(approved, "routine creation");
     if (ctx.signal?.aborted) return "Error: The request was stopped.";

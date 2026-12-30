@@ -58,7 +58,7 @@ export function LocalModels({ active, task, onUseCloud }: { active: boolean; tas
               ? `${info.ram} GiB memory · ${Math.floor(info.free / 1000)} GB free · Only models that fit your Mac are shown.`
               : isDesktop()
                 ? localError || "Checking memory and storage…"
-                : "Local models require the Forge desktop app on an Apple silicon Mac."
+                : "Local models require the Pebble Agents desktop app on an Apple silicon Mac."
           }
           action={
             isDesktop() ? (
@@ -186,8 +186,8 @@ export function LocalModels({ active, task, onUseCloud }: { active: boolean; tas
                     );
                   })}
                 <p className="text-xs leading-relaxed text-ink-3">
-                  Forge checks a tool call before switching models and releases memory after each request. Benchmarks
-                  check arithmetic, word extraction and Python. Speed includes loading.
+                  Pebble Agents checks a tool call before switching models and releases memory after each request.
+                  Benchmarks check arithmetic, word extraction and Python. Speed includes loading.
                 </p>
               </>
             )}
@@ -207,7 +207,7 @@ export function LocalModels({ active, task, onUseCloud }: { active: boolean; tas
             checked={!!cleanup}
             disabled={!!busy}
             label="Remove unused downloads after 30 days"
-            description="Check now and daily while Forge is open. Keep the selected model and your shared Ollama library."
+            description="Check now and daily while Pebble Agents is open. Keep the selected model and your shared Ollama library."
             onChange={(on) => {
               useSettings.setState({ cleanup: on });
               if (on) void run("cleanup", "Checking unused models", maintainLibrary);

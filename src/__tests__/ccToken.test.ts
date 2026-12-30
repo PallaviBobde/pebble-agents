@@ -8,7 +8,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 vi.mock("@tauri-apps/api/event", () => ({ listen }));
 
 /**
- * Being signed in to `claude` in a terminal does NOT authenticate Forge's
+ * Being signed in to `claude` in a terminal does NOT authenticate Pebble Agents'
  * headless runs — that token is short-lived and `claude -p` can't refresh it.
  * The long-lived `claude setup-token` value must reach every run, or agents
  * 401 while the terminal still works.

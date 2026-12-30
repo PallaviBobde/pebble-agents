@@ -1,7 +1,7 @@
 /**
- * Direct Claude API client (BYOK). Forge is local-first: chat calls go straight
+ * Direct Claude API client (BYOK). Pebble Agents is local-first: chat calls go straight
  * from the app to the Anthropic API using the key the user stores in Settings.
- * No Forge-hosted backend sits in between.
+ * No hosted backend sits in between.
  *
  *  - transport.ts — fetch, deadlines, retries, SSE decoding
  *  - types.ts     — request/response shapes

@@ -8,7 +8,7 @@ import { RecordViewer } from "./RecordViewer";
 /**
  * Chat Markdown: CommonMark plus GitHub's extensions (tables, strikethrough,
  * task lists, autolinks). Raw HTML in a reply is shown as text, never run,
- * and links open in the user's browser instead of inside Forge's window.
+ * and links open in the user's browser instead of inside Pebble Agents' window.
  */
 
 const components: Components = {

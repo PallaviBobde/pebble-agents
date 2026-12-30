@@ -1,8 +1,8 @@
 [package]
 name = "forge"
 version = "1.0.0"
-description = "Forge — local-first AI agent workspace"
-authors = ["Forge"]
+description = "Pebble Agents — local-first AI agent workspace"
+authors = ["Pebble Agents"]
 edition = "2021"
 rust-version = "1.77"
 

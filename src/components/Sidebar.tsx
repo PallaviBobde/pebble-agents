@@ -7,7 +7,7 @@ import { isDesktop } from "@/lib/platform";
 import { useChannelRuntime } from "@/stores/channelRuntime";
 import { useUpdate } from "@/stores/update";
 
-/** The Forge mark: an anvil on a plate, with one ember spark. Same silhouette
+/** The Pebble Agents mark: an anvil on a plate, with one ember spark. Same silhouette
  *  as the app icon (scripts/make_icon.py). */
 export function ForgeMark({ size = 22 }: { size?: number }) {
   return (

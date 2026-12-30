@@ -141,7 +141,7 @@ export const useConversations = create<ConversationStore>()(
     {
       name: "forge.conversations",
       storage: deferredStorage(),
-      // A reply still "pending" when Forge last quit will never finish: say so,
+      // A reply still "pending" when Pebble Agents last quit will never finish: say so,
       // instead of a status line (and a thinking bot) that runs forever.
       onRehydrateStorage: () => (state) => {
         if (!state) return;
@@ -154,7 +154,7 @@ export const useConversations = create<ConversationStore>()(
                     ? {
                         ...m,
                         pending: false,
-                        error: m.error ?? "Interrupted — Forge closed before this finished.",
+                        error: m.error ?? "Interrupted — Pebble Agents closed before this finished.",
                         toolCalls: endRunning(m.toolCalls),
                       }
                     : m,

@@ -43,7 +43,7 @@ describe("scheduler tick", () => {
     expect(runAgentHeadless).not.toHaveBeenCalled();
   });
 
-  it("marks a missed routine without calling the model when Forge reopens", () => {
+  it("marks a missed routine without calling the model when Pebble Agents reopens", () => {
     const id = useRoutines.getState().routines[0].id;
     useRoutines.getState().update(id, { nextRunAt: at(9, 0).getTime() });
     tick(at(9, 3));

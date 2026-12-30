@@ -31,7 +31,7 @@ try {
 function mount() {
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
-      <ErrorBoundary title="Forge hit an unexpected error" fatal>
+      <ErrorBoundary title="Pebble Agents hit an unexpected error" fatal>
         <DialogProvider>
           <App />
           <ErrorNotice />

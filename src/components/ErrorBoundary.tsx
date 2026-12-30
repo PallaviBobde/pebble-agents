@@ -82,7 +82,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 {fatal && (
                   <>
                     <Button variant="outline" onClick={() => window.location.reload()}>
-                      Reload Forge
+                      Reload Pebble Agents
                     </Button>
                     <Button variant="ghost" onClick={() => void this.backUp()}>
                       Back up my work

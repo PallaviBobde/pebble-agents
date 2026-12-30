@@ -48,7 +48,7 @@ fn telegram_files(msg: &serde_json::Value) -> Vec<FileRef> {
 /// Messages dated before the poller started (`since`, unix seconds) are
 /// dropped. Telegram re-delivers anything a previous run hadn't confirmed yet,
 /// and replaying it after a restart re-ran old requests — a command could run
-/// twice. Discord skips history the same way. Messages sent while Forge was
+/// twice. Discord skips history the same way. Messages sent while Pebble Agents was
 /// off are not acted on later, out of the blue.
 fn telegram_inbound(channel_id: &str, upd: &serde_json::Value, since: i64) -> Option<InboundMessage> {
     if let Some(cb) = upd.get("callback_query") {
